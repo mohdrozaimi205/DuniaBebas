@@ -19,7 +19,7 @@ const PARKED_COUNT: Record<string, number> = { rendah: 10, sederhana: 14, tinggi
 const TRAFFIC_TYPES: [string, number][] = [['sedan', 3], ['hatch', 3], ['suv', 2], ['taxi', 2], ['pickup', 1], ['van', 1], ['kapcai', 1]];
 const PARKED_TYPES: [string, number][] = [['sedan', 3], ['hatch', 3], ['suv', 2], ['pickup', 1], ['van', 1], ['kapcai', 2]];
 
-type Role = 'traffic' | 'parked' | 'boat';
+type Role = 'traffic' | 'parked' | 'boat' | 'owned';
 type EnterMode = 'open' | 'smash' | 'hotwire' | 'pull';
 
 const ENTER_DUR: Record<EnterMode, number> = { open: 0.6, smash: 1.5, hotwire: 1.7, pull: 1.4 };
@@ -139,6 +139,10 @@ export class VehicleSystem {
   simTime = 0;
   /** Diisi oleh NpcSystem: jarak pejalan kaki di hadapan sinar */
   pedProbe: ((o: THREE.Vector3, d: THREE.Vector3, max: number) => number | null) | null = null;
+  /** kenderaan milik watak pemain (ikut jenis) */
+  private owned = new Map<string, Vehicle>();
+  /** trafik yang beri laluan kepada siren sehingga masa ini */
+  private yieldUntil = new Map<Vehicle, number>();
   /** Dipanggil bila pemain membunyikan hon */
   onHorn: ((v: Vehicle) => void) | null = null;
 
@@ -258,6 +262,57 @@ export class VehicleSystem {
     return false;
   }
 
+  /**
+   * Kenderaan watak (cth kereta peronda polis). Diletak tidak berkunci berhampiran pemain.
+   * Jenis yang sama diguna semula; bot diletak di jeti.
+   */
+  spawnOwned(specId: string): Vehicle | null {
+    const spec = SPECS[specId];
+    if (!spec) return null;
+    let v = this.owned.get(specId) ?? null;
+    if (v && v === this.current) return v;
+    const pp = this.player.renderPos;
+    let pos: THREE.Vector3, yaw: number;
+    if (spec.kind === 'boat') {
+      pos = new THREE.Vector3(JETTY.x - JETTY.w / 2 - spec.length / 2 - 0.6, SEA_LEVEL + 0.15, 178);
+      yaw = yawOf(-1, 0);
+    } else {
+      const free = this.parkingSpots().filter((s) => !this.vehicles.some((o) => o !== v && Math.hypot(o.currPos.x - s.x, o.currPos.z - s.z) < 6.5));
+      let best = free[0], bd = 1e9;
+      for (const s of free) {
+        const d = Math.hypot(s.x - pp.x, s.z - pp.z);
+        const score = Math.abs(d - 9);
+        if (score < bd) { bd = score; best = s; }
+      }
+      pos = new THREE.Vector3(best.x, 0, best.z);
+      yaw = best.yaw;
+    }
+    if (!v) {
+      v = this.add(spec, pos, yaw, 'owned', false);
+      this.owned.set(specId, v);
+    } else {
+      v.place(pos, yaw);
+      v.health = 100;
+      v.flooded = false;
+    }
+    if (spec.kind === 'boat') v.mooring = pos.clone();
+    v.driver = 'none';
+    v.locked = false;
+    v.siren = false;
+    this.roles.set(v, 'owned');
+    this.traffic.delete(v);
+    return v;
+  }
+
+  /** Untuk kuasa telekinesis: keluarkan kenderaan daripada trafik AI (akan dipulihkan bila jauh). */
+  releaseFromTraffic(v: Vehicle): void {
+    if (this.traffic.delete(v)) {
+      v.driver = 'none';
+      this.halted.delete(v);
+    }
+  }
+
+  isOwned(v: Vehicle): boolean { return this.roles.get(v) === 'owned'; }
   // ---------------- Kemas kini fizik (60Hz) ----------------
   fixedUpdate(dt: number, input: Input | null): void {
     this.simTime += dt;
@@ -271,7 +326,7 @@ export class VehicleSystem {
           steer: (input.down('KeyA') || input.down('ArrowLeft') ? 1 : 0) - (input.down('KeyD') || input.down('ArrowRight') ? 1 : 0),
           handbrake: input.down('Space'),
         };
-      } else if (this.halted.has(v)) {
+      } else if (this.halted.has(v) || (this.yieldUntil.get(v) ?? 0) > time) {
         c = { throttle: 0, brake: 0, steer: 0, handbrake: false, hold: true };
       } else {
         const d = this.traffic.get(v);
@@ -312,6 +367,10 @@ export class VehicleSystem {
       const v = this.current;
       if (input.wasPressed('KeyF')) this.tryExit();
       if (input.wasPressed('KeyL')) v.lightsOn = !v.lightsOn;
+      if (input.wasPressed('KeyG') && v.geo.beacons.length) {
+        v.siren = !v.siren;
+        this.say(v.siren ? 'Siren dihidupkan - trafik di hadapan memberi laluan.' : 'Siren dimatikan.');
+      }
       const horn = input.down('KeyH');
       if (horn !== this.hornDown) {
         this.hornDown = horn;
@@ -320,6 +379,17 @@ export class VehicleSystem {
       }
     }
     if (this.state !== 'driving' && this.hornDown) { this.hornDown = false; this.sfx.setHorn(false); }
+    // siren: bunyi bila memandu; trafik di hadapan berhenti ke tepi sebentar
+    const sv = this.state === 'driving' && playing ? this.current : null;
+    this.sfx.setSiren(!!sv?.siren, sv?.spec.livery === 'ambulans' || sv?.spec.livery === 'bomba' ? 1 : 0);
+    if (sv?.siren) {
+      const f = sv.forward(_v2);
+      for (const [o] of this.traffic) {
+        const dx = o.currPos.x - sv.currPos.x, dz = o.currPos.z - sv.currPos.z;
+        const lon = dx * f.x + dz * f.z;
+        if (lon > 2 && lon < 40 && Math.abs(dx * f.z - dz * f.x) < 8) this.yieldUntil.set(o, time + 2.5);
+      }
+    }
 
     if (this.enter) this.updateEnter(dt);
 
@@ -551,7 +621,7 @@ export class VehicleSystem {
   }
 
   // ---------------- HUD ----------------
-  private say(text: string): void {
+  say(text: string): void {
     this.events.emit('subtitle', { text, seconds: 3 });
   }
 

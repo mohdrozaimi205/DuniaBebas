@@ -15,6 +15,32 @@ export interface Look {
   hairStyle: 'pendek' | 'panjang' | 'botak' | 'tudung';
   body: 'lelaki' | 'perempuan';
   height?: number; // skala, 1 = 1.78m
+  /** aksesori & pakaian khas (watak pilihan pemain sahaja; orang ramai tiada) */
+  outfit?: Outfit;
+}
+
+/** Pakaian/aksesori tambahan. Semua pilihan; warna dalam hex. */
+export interface Outfit {
+  sleeves?: 'pendek' | 'panjang';
+  shorts?: boolean;
+  collar?: string;
+  tie?: string;
+  hat?: 'cap' | 'peak' | 'helmet' | 'beret' | 'caping' | 'sunhat';
+  hatColor?: string;
+  stripes?: string;
+  belt?: string;
+  badge?: string;
+  backpack?: 'beg' | 'kotak';
+  packColor?: string;
+  apron?: string;
+  cape?: string;
+  mask?: string;
+  /** [luar, dalam] simbol di dada */
+  emblem?: [string, string];
+  gloves?: string;
+  boots?: string;
+  glasses?: string;
+  camera?: boolean;
 }
 
 export const DEFAULT_LOOK: Look = {
@@ -64,6 +90,7 @@ export function humanoidParts(look: Look, detail = 1): BodyPart[] {
   const radial = full ? 12 : fine ? 8 : 5;
   const small = full ? 8 : 5;
   const parts: BodyPart[] = [];
+  const o: Outfit = look.outfit ?? {};
   const roleOf = (c: string): PartRole =>
     c === look.skin ? 'skin' : c === look.shirt ? 'shirt' : c === look.pants ? 'pants' : c === look.shoes ? 'shoes' : c === look.hair ? 'hair' : 'fixed';
 
@@ -124,10 +151,14 @@ export function humanoidParts(look: Look, detail = 1): BodyPart[] {
     const arm = L ? B.armL : B.armR, fore = L ? B.foreL : B.foreR;
     add(sphere(), arm, look.shirt, M(s * (sh - 0.01), 1.44, 0, 0.072, 0.07, 0.075)); // bahu
     add(capsule(0.06, 0.12), arm, look.shirt, M(s * sh, 1.37, 0)); // lengan baju
-    add(capsule(0.047, 0.2), arm, look.skin, M(s * sh, 1.3, 0));
-    add(capsule(0.042, 0.2), fore, look.skin, M(s * sh, 1.02, 0));
-    add(sphere(), fore, look.skin, M(s * sh, 0.84, 0.01, 0.03, 0.07, 0.048)); // tapak tangan
-    if (fine) add(capsule(0.012, 0.03), fore, look.skin, M(s * (sh - 0.035), 0.87, 0.03, 1, 1, 1, 0.3, 0, s * 0.4)); // ibu jari
+    const longSl = o.sleeves === 'panjang';
+    const hand = o.gloves ?? look.skin;
+    add(capsule(longSl ? 0.052 : 0.047, 0.2), arm, longSl ? look.shirt : look.skin, M(s * sh, 1.3, 0));
+    add(capsule(longSl ? 0.047 : 0.042, 0.2), fore, longSl ? look.shirt : look.skin, M(s * sh, 1.02, 0));
+    if (o.gloves) add(capsule(0.05, 0.05), fore, o.gloves, M(s * sh, 0.9, 0)); // manset sarung tangan
+    if (o.stripes && longSl) add(new THREE.TorusGeometry(0.05, 0.012, 4, radial), fore, o.stripes, M(s * sh, 1.0, 0, 1, 1, 1, Math.PI / 2));
+    add(sphere(), fore, hand, M(s * sh, 0.84, 0.01, 0.03, 0.07, 0.048)); // tapak tangan
+    if (fine) add(capsule(0.012, 0.03), fore, hand, M(s * (sh - 0.035), 0.87, 0.03, 1, 1, 1, 0.3, 0, s * 0.4)); // ibu jari
   }
 
   // ---- Kaki ----
@@ -136,13 +167,138 @@ export function humanoidParts(look: Look, detail = 1): BodyPart[] {
     const leg = L ? B.legL : B.legR, shin = L ? B.shinL : B.shinR;
     const x = s * 0.09;
     add(capsule(fem ? 0.078 : 0.075, 0.3), leg, look.pants, M(x, 0.67, 0));
-    add(capsule(0.058, 0.32), shin, look.pants, M(x, 0.26, 0));
-    add(capsule(0.046, 0.15), shin, look.shoes, M(x, 0.05, 0.045, 1, 0.85, 1, Math.PI / 2));
+    add(capsule(o.shorts ? 0.05 : 0.058, 0.32), shin, o.shorts ? look.skin : look.pants, M(x, 0.26, 0));
+    if (o.shorts) add(capsule(0.08, 0.06), leg, look.pants, M(x, 0.5, 0)); // hujung seluar pendek
+    if (o.boots) add(capsule(0.066, 0.18), shin, o.boots, M(x, 0.17, 0));
+    if (o.stripes) add(new THREE.TorusGeometry(o.boots ? 0.068 : 0.062, 0.013, 4, radial), shin, o.stripes, M(x, o.boots ? 0.34 : 0.3, 0, 1, 1, 1, Math.PI / 2));
+    add(capsule(0.046, 0.15), shin, o.boots ?? look.shoes, M(x, 0.05, 0.045, 1, 0.85, 1, Math.PI / 2));
     if (fine) add(new THREE.BoxGeometry(0.095, 0.02, 0.25), shin, '#3a3a3a', M(x, 0.012, 0.045));
   }
+  if (look.outfit) addOutfit(look, o, add, M, sphere, capsule, radial, fem);
   return parts;
 }
 
+type AddFn = (g: THREE.BufferGeometry, bone: B, color: string, m?: THREE.Matrix4) => void;
+type MFn = (x: number, y: number, z: number, sx?: number, sy?: number, sz?: number, rx?: number, ry?: number, rz?: number) => THREE.Matrix4;
+
+/** Jejari badan (sebelum skala z 0.62) pada ketinggian y, untuk letak aksesori rapat ke badan. */
+function torsoRadius(fem: boolean, y: number): number {
+  const prof = fem
+    ? [[0.135, 0], [0.13, 0.1], [0.12, 0.2], [0.15, 0.32], [0.16, 0.42], [0.15, 0.5], [0.1, 0.56]]
+    : [[0.145, 0], [0.145, 0.1], [0.155, 0.22], [0.185, 0.36], [0.195, 0.46], [0.17, 0.53], [0.1, 0.57]];
+  const t = y - 0.95;
+  for (let i = 1; i < prof.length; i++) {
+    if (t <= prof[i][1]) {
+      const [r0, y0] = prof[i - 1], [r1, y1] = prof[i];
+      return r0 + ((r1 - r0) * (t - y0)) / (y1 - y0);
+    }
+  }
+  return prof[prof.length - 1][0];
+}
+
+/** Topi, jalur reflektif, lencana, beg, apron, jubah, topeng, simbol dada dan lain-lain. */
+function addOutfit(
+  look: Look, o: Outfit, add: AddFn, M: MFn,
+  sphere: (seg?: number) => THREE.BufferGeometry, capsule: (r: number, len: number) => THREE.BufferGeometry,
+  radial: number, fem: boolean,
+): void {
+  const ZS = 0.62;
+  const front = (y: number) => torsoRadius(fem, y) * ZS;
+  const tud = look.hairStyle === 'tudung';
+  const hk = tud ? 1.1 : look.hairStyle === 'panjang' ? 1.04 : 1; // topi lebih besar di atas tudung
+  const hc = o.hatColor ?? '#222222';
+  // ---- topi ----
+  if (o.hat === 'cap') {
+    add(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), B.head, hc, M(0, 1.735, -0.005, 0.112 * hk, 0.09 * hk, 0.124 * hk));
+    add(new THREE.CylinderGeometry(0.085, 0.085, 0.012, 14), B.head, hc, M(0, 1.742, 0.11 * hk, 1, 1, 0.75, 0.12));
+  } else if (o.hat === 'peak') {
+    add(new THREE.CylinderGeometry(0.128 * hk, 0.112 * hk, 0.075, 16), B.head, hc, M(0, 1.8, -0.005));
+    add(new THREE.CylinderGeometry(0.114 * hk, 0.114 * hk, 0.03, 16), B.head, '#111111', M(0, 1.765, -0.005));
+    add(new THREE.CylinderGeometry(0.085, 0.085, 0.01, 14, 1, false, -Math.PI / 2, Math.PI), B.head, '#111111', M(0, 1.752, 0.06 * hk, 1, 1, 1.1, 0.25));
+    if (look.outfit?.badge) add(sphere(8), B.head, look.outfit.badge, M(0, 1.795, 0.118 * hk, 0.02, 0.022, 0.008));
+  } else if (o.hat === 'helmet') {
+    add(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), B.head, hc, M(0, 1.72, -0.01, 0.135 * hk, 0.14 * hk, 0.145 * hk));
+    add(new THREE.CylinderGeometry(0.17 * hk, 0.18 * hk, 0.02, 18), B.head, hc, M(0, 1.71, -0.03, 1, 1, 1.12));
+    add(new THREE.BoxGeometry(0.06, 0.05, 0.01), B.head, '#f6e05e', M(0, 1.8, 0.14 * hk, 1, 1, 1, -0.4));
+  } else if (o.hat === 'beret') {
+    add(sphere(14), B.head, hc, M(-0.015, 1.8, -0.005, 0.125 * hk, 0.04, 0.13 * hk, 0, 0, 0.18));
+    add(sphere(8), B.head, '#e0b84a', M(0.06, 1.79, 0.1 * hk, 0.016, 0.018, 0.008));
+  } else if (o.hat === 'caping') {
+    add(new THREE.ConeGeometry(0.3, 0.15, radial + 6), B.head, hc, M(0, 1.86, 0));
+  } else if (o.hat === 'sunhat') {
+    add(new THREE.CylinderGeometry(0.1 * hk, 0.115 * hk, 0.09, 16), B.head, hc, M(0, 1.8, -0.005));
+    add(new THREE.CylinderGeometry(0.21, 0.21, 0.012, 20), B.head, hc, M(0, 1.762, -0.005));
+    add(new THREE.CylinderGeometry(0.116 * hk, 0.116 * hk, 0.025, 16), B.head, '#7a5c3a', M(0, 1.77, -0.005));
+  }
+  // ---- muka ----
+  if (o.mask) {
+    add(sphere(16), B.head, o.mask, M(0, 1.718, 0.006, 0.104, 0.034, 0.117));
+    for (const s of [-1, 1]) add(sphere(8), B.head, '#f5f9ff', M(s * 0.036, 1.716, 0.112, 0.017, 0.011, 0.008, 0, 0, s * 0.25));
+  }
+  if (o.glasses) {
+    for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.022, 0.022, 0.006, 12), B.head, o.glasses, M(s * 0.036, 1.716, 0.113, 1, 1, 1, Math.PI / 2));
+    add(new THREE.BoxGeometry(0.03, 0.006, 0.006), B.head, o.glasses, M(0, 1.72, 0.115));
+  }
+  // ---- badan ----
+  if (o.collar) add(new THREE.TorusGeometry(0.062, 0.016, 5, radial), B.spine, o.collar, M(0, 1.525, 0.004, 1, 1, 0.9, Math.PI / 2));
+  if (o.tie) {
+    add(new THREE.BoxGeometry(0.036, 0.2, 0.012), B.spine, o.tie, M(0, 1.37, front(1.37) + 0.006, 1, 1, 1, -0.12));
+    add(new THREE.BoxGeometry(0.03, 0.03, 0.016), B.spine, o.tie, M(0, 1.49, front(1.49) + 0.008));
+  }
+  if (o.stripes) {
+    for (const y of [1.17, 1.3]) {
+      const r = torsoRadius(fem, y) + 0.004;
+      add(new THREE.TorusGeometry(r, 0.014, 4, radial + 6), B.spine, o.stripes, M(0, y, 0, 1, 1, ZS, Math.PI / 2));
+    }
+  }
+  if (o.belt) {
+    const r = torsoRadius(fem, 0.98) + 0.008;
+    add(new THREE.TorusGeometry(r, 0.02, 4, radial + 6), B.hips, o.belt, M(0, 0.98, 0, 1, 1, 0.78, Math.PI / 2));
+    add(new THREE.BoxGeometry(0.05, 0.036, 0.012), B.hips, '#c9c2b8', M(0, 0.98, r * 0.78 + 0.01));
+  }
+  if (o.badge) add(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 5), B.spine, o.badge, M(0.075, 1.38, front(1.38) + 0.01, 1, 1, 1, Math.PI / 2));
+  if (o.emblem) {
+    const z = front(1.35);
+    add(new THREE.CylinderGeometry(0.07, 0.07, 0.01, radial + 6), B.spine, o.emblem[0], M(0, 1.35, z + 0.008, 1, 1, 1, Math.PI / 2));
+    add(new THREE.OctahedronGeometry(0.045, 0), B.spine, o.emblem[1], M(0, 1.35, z + 0.014, 0.75, 1, 0.12));
+  }
+  if (o.apron) {
+    add(new THREE.BoxGeometry(0.27, 0.36, 0.012), B.spine, o.apron, M(0, 1.22, front(1.22) + 0.012, 1, 1, 1, -0.05));
+    add(new THREE.BoxGeometry(0.3, 0.28, 0.012), B.hips, o.apron, M(0, 0.84, 0.13));
+  }
+  if (o.camera) {
+    add(new THREE.BoxGeometry(0.12, 0.075, 0.055), B.spine, '#1c1c1c', M(0, 1.13, front(1.13) + 0.04));
+    add(new THREE.CylinderGeometry(0.024, 0.024, 0.04, 10), B.spine, '#3a3a3a', M(0, 1.13, front(1.13) + 0.085, 1, 1, 1, Math.PI / 2));
+  }
+  if (o.backpack === 'beg') {
+    add(capsule(0.12, 0.16), B.spine, o.packColor ?? '#c0392b', M(0, 1.28, -front(1.28) - 0.07, 1.1, 1, 0.6));
+  } else if (o.backpack === 'kotak') {
+    add(new THREE.BoxGeometry(0.42, 0.4, 0.36), B.spine, o.packColor ?? '#ff4d6d', M(0, 1.3, -front(1.3) - 0.2));
+    add(new THREE.BoxGeometry(0.43, 0.05, 0.37), B.spine, '#ffffff', M(0, 1.36, -front(1.3) - 0.2));
+  }
+  if (o.cape) {
+    // jubah melengkung dari bahu, dua lapis (depan/belakang) supaya nampak dari kedua-dua sisi
+    const g = new THREE.PlaneGeometry(1, 1, 6, 8);
+    const pos = g.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i), v = pos.getY(i) + 0.5; // v: 0 bawah .. 1 atas
+      const w = 0.4 + (1 - v) * 0.22;
+      const x = u * w;
+      const y = 0.55 + v * 0.92;
+      const z = -0.13 - (1 - v) * 0.13 - (1 - Math.pow(u * 2, 2)) * 0.04;
+      pos.setXYZ(i, x, y, z);
+    }
+    g.computeVertexNormals();
+    const back = g.clone();
+    const idx = back.index!;
+    for (let i = 0; i < idx.count; i += 3) { const t = idx.getX(i); idx.setX(i, idx.getX(i + 2)); idx.setX(i + 2, t); }
+    back.computeVertexNormals();
+    back.translate(0, 0, 0.004);
+    add(g, B.spine, o.cape);
+    add(back, B.spine, o.cape);
+    for (const s of [-1, 1]) add(sphere(8), B.spine, o.emblem?.[0] ?? '#f4c430', M(s * 0.14, 1.47, 0.03, 0.022, 0.022, 0.012));
+  }
+}
 export function buildHumanoid(look: Look = DEFAULT_LOOK, detail = 1): Humanoid {
   const sh = jointPivots(look.body).sh;
   const parts = humanoidParts(look, detail).map(({ geo, bone, color }) => {
@@ -247,13 +403,26 @@ export class HumanAnimator {
   }
 
   /** Pose khas: duduk memandu, tunggang motosikal, atau pecah tingkap. */
-  pose(dt: number, kind: 'sit' | 'ride' | 'smash'): void {
+  pose(dt: number, kind: 'sit' | 'ride' | 'smash' | 'fly', fast = 0): void {
     const r = this.rig;
     this.phase += dt;
     const a = Math.min(1, dt * 12);
     const to = (b: THREE.Bone, axis: 'x' | 'y' | 'z', v: number) => {
       b.rotation[axis] += (v - b.rotation[axis]) * a;
     };
+    if (kind === 'fly') {
+      // terbang: badan dicondongkan oleh pemain; lengan ke hadapan bila laju, kaki rapat berayun perlahan
+      const sw = Math.sin(this.phase * 2.2) * 0.08;
+      to(r.armL, 'x', -0.5 - fast * 2.4); to(r.armR, 'x', -0.5 - fast * 0.4);
+      to(r.armL, 'z', -0.25 + fast * 0.15); to(r.armR, 'z', 0.35 - fast * 0.2);
+      to(r.foreL, 'x', -0.2 + fast * 0.15); to(r.foreR, 'x', -0.6 + fast * 0.3);
+      to(r.legL, 'x', 0.1 + sw); to(r.legR, 'x', 0.05 - sw);
+      to(r.legL, 'z', 0.03); to(r.legR, 'z', -0.03);
+      to(r.shinL, 'x', 0.25 - fast * 0.15); to(r.shinR, 'x', 0.35 - fast * 0.15);
+      to(r.spine, 'x', 0); to(r.spine, 'y', 0); to(r.hips, 'y', 0); to(r.head, 'x', -fast * 0.9);
+      r.hips.position.y = HIP_Y;
+      return;
+    }
     if (kind === 'smash') {
       const hit = Math.max(0, Math.sin(this.phase * 9));
       to(r.armR, 'x', -1.2 - hit * 0.5); to(r.foreR, 'x', -1.4 + hit * 1.2);
@@ -273,5 +442,31 @@ export class HumanAnimator {
     to(r.foreL, 'x', -0.45); to(r.foreR, 'x', -0.45);
     to(r.spine, 'x', ride ? 0.28 : 0.02); to(r.spine, 'y', 0); to(r.hips, 'y', 0); to(r.head, 'x', ride ? -0.2 : 0);
     r.hips.position.y = HIP_Y;
+  }
+  /** Gaya lengan semasa guna kuasa (digabung dengan animasi kaki berjalan). */
+  armPose(dt: number, kind: 'cast' | 'hold' | 'shield' | 'slam'): void {
+    const r = this.rig;
+    const a = Math.min(1, dt * 18);
+    const to = (b: THREE.Bone, axis: 'x' | 'y' | 'z', v: number) => {
+      b.rotation[axis] += (v - b.rotation[axis]) * a;
+    };
+    if (kind === 'cast') {
+      to(r.armR, 'x', -1.55); to(r.armR, 'z', 0.05); to(r.foreR, 'x', -0.05);
+      to(r.armL, 'x', -0.4); to(r.foreL, 'x', -0.9); to(r.spine, 'y', -0.25);
+    } else if (kind === 'hold') {
+      const w = Math.sin(this.phase * 1.7) * 0.06;
+      to(r.armL, 'x', -1.45 + w); to(r.armR, 'x', -1.45 - w);
+      to(r.armL, 'z', 0.25); to(r.armR, 'z', -0.25);
+      to(r.foreL, 'x', -0.35); to(r.foreR, 'x', -0.35);
+    } else if (kind === 'shield') {
+      to(r.armL, 'x', -0.9); to(r.armR, 'x', -0.9);
+      to(r.armL, 'z', -0.9); to(r.armR, 'z', 0.9);
+      to(r.foreL, 'x', -0.7); to(r.foreR, 'x', -0.7);
+    } else {
+      to(r.armL, 'x', -2.6); to(r.armR, 'x', -2.6);
+      to(r.armL, 'z', 0.2); to(r.armR, 'z', -0.2);
+      to(r.foreL, 'x', -0.3); to(r.foreR, 'x', -0.3);
+      to(r.spine, 'x', 0.35);
+    }
   }
 }

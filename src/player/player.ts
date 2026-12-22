@@ -10,6 +10,9 @@ const HALF_H = 0.55;
 const RADIUS = 0.35;
 export const CENTER_Y = HALF_H + RADIUS; // 0.9: pusat kapsul dari tapak kaki
 const _up = new THREE.Vector3();
+const _ax = new THREE.Vector3();
+const _fw = new THREE.Vector3();
+const _tq = new THREE.Quaternion();
 /** model manusia menghadap +z; kenderaan menghadap +x */
 const SEAT_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
 
@@ -38,7 +41,16 @@ export class Player {
   private exhausted = false;
   seated = false;
   private animator: HumanAnimator;
+  private human: ReturnType<typeof buildHumanoid>;
   private blob: THREE.Mesh;
+  // ---- kuasa superhero (diset oleh PowerSystem) ----
+  flying = false;
+  speedMul = 1;
+  jumpMul = 1;
+  /** gaya lengan kuasa semasa (null = biasa) */
+  armPose: 'cast' | 'hold' | 'shield' | 'slam' | null = null;
+  private flyTilt = 0;
+  readonly velocity = new THREE.Vector3();
 
   constructor(physics: Physics, spawn: THREE.Vector3, look: Look = DEFAULT_LOOK) {
     const R = physics.R;
@@ -55,9 +67,9 @@ export class Player {
     this.prev.copy(this.curr);
     this.renderPos.copy(this.curr);
 
-    const human = buildHumanoid(look);
-    this.model.add(human.mesh);
-    this.animator = new HumanAnimator(human.rig);
+    this.human = buildHumanoid(look);
+    this.model.add(this.human.mesh);
+    this.animator = new HumanAnimator(this.human.rig);
     const blobTex = (() => {
       const c = document.createElement('canvas');
       c.width = c.height = 64;
@@ -74,6 +86,30 @@ export class Player {
       new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
     );
     this.blob.renderOrder = 1;
+  }
+
+  /** Tukar rupa watak (pilih watak semasa bermain). */
+  setLook(look: Look): void {
+    this.model.remove(this.human.mesh);
+    this.human.mesh.geometry.dispose();
+    (this.human.mesh.material as THREE.Material).dispose();
+    this.human.mesh.skeleton.dispose();
+    this.human = buildHumanoid(look);
+    this.model.add(this.human.mesh);
+    this.animator = new HumanAnimator(this.human.rig);
+  }
+
+  /** Mula/berhenti terbang. */
+  setFlying(on: boolean): void {
+    if (on === this.flying) return;
+    this.flying = on;
+    if (on) {
+      this.controller.disableSnapToGround();
+      this.velY = 3;
+      this.grounded = false;
+    } else {
+      this.controller.enableSnapToGround(0.45);
+    }
   }
 
   /** Bayang bulat murah bila bayang sebenar dimatikan (preset Rendah). */
@@ -97,6 +133,7 @@ export class Player {
       jump = input.down('Space');
     }
     const moving = ix !== 0 || iz !== 0;
+    if (this.flying) { this.flyUpdate(dt, input, camYaw, ix, iz, wantSprint); return; }
     // stamina
     if (this.stamina <= 0) this.exhausted = true;
     if (this.exhausted && this.stamina > 25) this.exhausted = false;
@@ -111,7 +148,7 @@ export class Player {
       const len = Math.hypot(dx, dz);
       dx /= len;
       dz /= len;
-      const sp = walk ? SPEED.walk : this.sprinting ? SPEED.sprint : SPEED.jog;
+      const sp = (walk ? SPEED.walk : this.sprinting ? SPEED.sprint : SPEED.jog) * (walk ? 1 : this.speedMul);
       target.set(dx * sp, dz * sp);
       const want = Math.atan2(dx, dz);
       let diff = want - this.facing;
@@ -122,7 +159,7 @@ export class Player {
     this.velH.lerp(target, Math.min(1, accel * dt));
 
     if (this.grounded) {
-      this.velY = jump ? JUMP_V : -1;
+      this.velY = jump ? JUMP_V * this.jumpMul : -1;
     } else {
       this.velY = Math.max(this.velY + GRAVITY * dt, -40);
     }
@@ -144,6 +181,36 @@ export class Player {
     // terhantuk siling
     if (this.velY > 0 && m.y < desired.y * 0.5) this.velY = 0;
     this.speed = Math.hypot(m.x, m.z) / dt;
+    this.velocity.set(m.x / dt, m.y / dt, m.z / dt);
+  }
+
+  private flyUpdate(dt: number, input: Input | null, camYaw: number, ix: number, iz: number, boost: boolean): void {
+    const up = input && input.down('Space') ? 1 : 0;
+    const down = input && (input.down('ControlLeft') || input.down('KeyC')) ? 1 : 0;
+    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+    let dx = fx * iz - fz * ix, dz = fz * iz + fx * ix;
+    const len = Math.hypot(dx, dz);
+    if (len > 0) { dx /= len; dz /= len; }
+    const sp = boost ? 46 : 20;
+    const target = new THREE.Vector3(dx * sp, (up - down) * (boost ? 18 : 11), dz * sp);
+    this.velocity.lerp(target, Math.min(1, dt * (len > 0 || up || down ? 2.4 : 1.6)));
+    // ketinggian maksimum
+    const t = this.body.translation();
+    if (t.y > 260 && this.velocity.y > 0) this.velocity.y = 0;
+    if (len > 0) {
+      const want = Math.atan2(dx, dz);
+      let diff = want - this.facing;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      this.facing += diff * Math.min(1, dt * 6);
+    }
+    const desired = { x: this.velocity.x * dt, y: this.velocity.y * dt, z: this.velocity.z * dt };
+    this.controller.computeColliderMovement(this.collider, desired);
+    const m = this.controller.computedMovement();
+    this.body.setNextKinematicTranslation({ x: t.x + m.x, y: t.y + m.y, z: t.z + m.z });
+    this.grounded = false;
+    this.speed = Math.hypot(m.x, m.z) / dt;
+    this.velocity.set(m.x / dt, m.y / dt, m.z / dt);
+    this.stamina = Math.min(100, this.stamina + 12 * dt);
   }
 
   /** Selepas physics.step(): baca kedudukan baru. */
@@ -153,7 +220,7 @@ export class Player {
     // jatuh keluar dunia - pulang ke tempat selamat
     if (t.y < -30) this.teleport(new THREE.Vector3(-40, 1, 112));
     // tenggelam (cth keluar dari kereta dalam laut): bawa ke pantai
-    else if (t.y - CENTER_Y < SEA_LEVEL - 0.9 && t.z > BEACH.z0) {
+    else if (!this.flying && t.y - CENTER_Y < SEA_LEVEL - 0.9 && t.z > BEACH.z0) {
       this.teleport(new THREE.Vector3(THREE.MathUtils.clamp(t.x, -190, 190), 0.1, 138));
       this.onRescued?.();
     }
@@ -222,7 +289,23 @@ export class Player {
     this.model.position.set(this.renderPos.x, this.renderPos.y - CENTER_Y, this.renderPos.z);
     this.model.quaternion.setFromAxisAngle(_up.set(0, 1, 0), this.facing);
     this.blob.position.set(this.renderPos.x, this.renderPos.y - CENTER_Y + 0.02, this.renderPos.z);
-    this.animator.update(dt, this.speed, SPEED.sprint, this.grounded);
+    if (this.flying) {
+      // condong ke hadapan ikut laju (gaya terbang), berpusing sekitar pinggang
+      const fast = THREE.MathUtils.clamp(this.speed / 30, 0, 1);
+      this.flyTilt += (fast * 1.35 - this.flyTilt) * Math.min(1, dt * 4);
+      _tq.setFromAxisAngle(_ax.set(1, 0, 0), this.flyTilt);
+      this.model.quaternion.multiply(_tq);
+      _ax.set(0, HIP_Y, 0).applyQuaternion(_tq);
+      _fw.set(Math.sin(this.facing), 0, Math.cos(this.facing));
+      this.model.position.y += HIP_Y - _ax.y;
+      this.model.position.addScaledVector(_fw, -_ax.z);
+      this.blob.visible = false;
+      this.animator.pose(dt, 'fly', fast);
+      return;
+    }
+    this.flyTilt = 0;
+    this.animator.update(dt, Math.min(this.speed, this.speedMul > 1.5 ? 12 : 99), SPEED.sprint, this.grounded);
+    if (this.armPose) this.animator.armPose(dt, this.armPose);
   }
 
 }

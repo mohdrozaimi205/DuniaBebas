@@ -2,8 +2,137 @@
 
 Kemaskini terakhir: 22 Disember 2026
 
-## Status: FASA 3 siap, menunggu "teruskan" daripada Abang Mie
+## Status: FASA 4 siap, menunggu "teruskan" daripada Abang Mie
 
+### FASA 4 — Watak: orang awam, beruniform, superhero & kuasa ✅
+- **Skrin PILIH WATAK** (butang di menu utama, `src/ui/charselect.ts`):
+  - Pratonton 3D berpusing (seret dengan tetikus untuk pusing).
+  - 3 tab: Orang Awam, Beruniform, Superhero.
+  - Pilihan rupa:
+    - jantina lelaki atau perempuan
+    - 7 warna kulit
+    - rambut pendek, panjang atau botak (tudung untuk perempuan, dengan 8 warna tudung)
+    - warna rambut
+    - tinggi badan
+  - Orang awam boleh pilih warna baju dan seluar. Uniform dan kostum superhero tetap.
+  - Pilihan disimpan dalam browser, jadi watak kekal bila game dibuka semula.
+- **20 watak** (`src/characters/roles.ts`):
+  - Orang awam:
+
+    | Watak | Kenderaan / pakaian |
+    |---|---|
+    | Pelajar | Motosikal |
+    | Pekerja pejabat | Kemeja dan tali leher |
+    | Peniaga | Van, apron |
+    | Penghantar makanan | Motosikal, beg kotak "BayuMakan" (rekaan) |
+    | Pelancong | Topi, kamera |
+    | Mekanik | Pikap, overall |
+    | Petani | Pikap, caping |
+
+  - Beruniform: polis, bomba, paramedik, tentera, pengawal pantai, kastam, pengawal keselamatan.
+    - Setiap satu ada uniform, topi atau topi keledar, dan lencana rekaan.
+    - Setiap satu ada kenderaan sendiri: kereta peronda, jentera bomba (dengan tangga), ambulans, pikap tentera, SUV kastam, motosikal keselamatan dan bot peronda pantai.
+  - Superhero asli (nama dan kostum rekaan sendiri, berjubah, topeng dan lambang dada):
+
+    | Superhero | Kuasa |
+    |---|---|
+    | Helang Merah | Terbang |
+    | Kilat Bayu | Lari pantas |
+    | Gagah Besi | Kekuatan luar biasa |
+    | Petir Senja | Kawal petir |
+    | Puteri Minda | Telekinesis |
+    | Perisai Nur | Perisai tenaga |
+
+- **Kuasa** (`src/powers/powers.ts`) — tekan **Q**. Setiap kuasa ada kesan visual, bar tenaga ungu dan cooldown:
+  - Terbang:
+    - Q untuk terbang atau mendarat.
+    - Space naik, Ctrl turun, Shift laju (46 m/s).
+    - Badan condong ke depan semasa terbang.
+  - Lari pantas: kelajuan ×3.6 (~27 m/s), dengan percikan kuning dan kamera melebar.
+  - Kekuatan luar biasa:
+    - Lompat 5 m.
+    - Q untuk hentak tanah: gelang gegaran dan debu, kereta dalam 15 m tercampak, orang dewasa jatuh.
+  - Kawal petir:
+    - Bidik dengan kamera (ada tanda bidik), kemudian Q untuk panah petir.
+    - Kesannya: langit berkilat, kereta terangkat dan rosak.
+  - Telekinesis:
+    - Tahan Q untuk angkat kereta yang dibidik (aura ungu).
+    - Lepas Q untuk baling kereta.
+  - Perisai tenaga: kubah bercahaya yang menolak kereta dan orang.
+- **Tugas setiap watak** (`src/missions/`):
+  - Tekan **J** untuk mula atau batal tugas. Tekan **E** untuk tindakan.
+  - Ada penanda bercahaya, titik merah jambu di peta mini, panel tugas, jarak dan bar kemajuan.
+  - Setiap tugas ada ganjaran RM35–RM100. Sesetengah tugas ada had masa.
+  - Contoh:
+    - Bomba: padam api dengan pancutan air.
+    - Paramedik: rawat pesakit, kemudian hantar ke klinik.
+    - Pengawal pantai: ronda pelampung dengan bot.
+    - Helang Merah: terbang melalui gelang udara.
+    - Petir Senja: hidupkan semula kabinet elektrik dengan petir.
+    - Mekanik: baiki kereta berasap.
+- **Kenderaan sendiri**:
+  - Diletak berhampiran bila watak dipilih (titik hijau di peta mini). Tekan **K** untuk panggil semula.
+  - Kenderaan perkhidmatan ada lampu siren berkelip. Tekan **G** untuk siren berbunyi, dan trafik di depan akan beri laluan.
+- **Kanak-kanak dalam orang ramai** (~8%): lebih kecil dan berjalan bersama orang dewasa.
+  - **Tidak pernah menjadi sasaran**: kereta menolak mereka ke tepi (tidak jatuh), dan kuasa hanya buat mereka lari.
+  - Tiada jenayah direkod untuk kanak-kanak.
+- Bunyi baru (Web Audio, tiada fail): siren polis/ambulans, angin terbang, dengung perisai, petir, hentakan, pancutan air, loceng tugas.
+- Pembetulan semasa ujian:
+  - Skrin pilih watak rosak bila dibuka kali kedua. Kini guna kanvas baharu setiap kali.
+  - Panah petir kini selamat bila sasaran terlalu dekat.
+  - Api bomba tidak kelihatan. Kini ada nyalaan api yang mengecil bila disembur.
+
+### Ujian FASA 4
+- `npm test`: 51 ujian lulus. 12 ujian baru:
+  - bilangan watak 7/7/6, enam kuasa, setiap watak ada tugas dan kenderaan
+  - data rosak dibaiki
+  - uniform tidak boleh ditukar warna
+  - pakaian menambah aksesori
+  - kenderaan perkhidmatan sah dan tidak masuk trafik
+  - tenaga dan cooldown kuasa
+  - semua tugas sah
+  - langkah tugas: kenderaan, tahan E, kuasa, masa tamat, gelang udara
+- Diuji dalam game:
+  - Kuasa:
+
+    | Kuasa | Hasil |
+    |---|---|
+    | Terbang | Naik 24 m, laju 46 m/s |
+    | Lari pantas | 27 m/s |
+    | Lompat kuat | 5 m |
+    | Hentak tanah | 3 kereta tercampak |
+    | Petir | Kereta terangkat 2 m, rosak 28% |
+    | Telekinesis | Kereta diangkat, kemudian dibaling 9 m |
+    | Perisai | Aktif, tenaga berkurang |
+
+  - Tugas bomba siap dan mendapat +RM100.
+- Tangkapan skrin semua 20 watak, skrin pilih watak, terbang, petir, telekinesis, perisai, kereta polis dan api bomba.
+- Ujian kestabilan 10 minit masa game:
+  - 10 watak bertukar setiap minit, kuasa dipakai setiap 4 saat, skrin pilih watak dibuka dan ditutup.
+  - Tiada ralat, tiada NaN.
+  - Memori GPU stabil (geometri 91, tekstur 31, tidak bertambah selepas 15 tukaran lagi).
+  - Heap JS naik turun biasa (125–216 MB, dikutip semula oleh pemungut sampah).
+
+### Prestasi FASA 4 (diukur benar)
+- Laptop L sedang guna **bateri** (mod Balanced) semasa ukuran ini, dan browser guna GPU AMD terbina.
+- Dalam keadaan yang sama, FASA 3 juga diukur semula. Kedua-dua versi hampir sama, jadi FASA 4 tidak menambah beban grafik. Angka lebih rendah daripada jadual FASA 3 kerana laptop guna bateri, bukan kerana game.
+
+| Preset | FASA 3 (diukur semula) | FASA 4 | Draw call |
+|---|---|---|---|
+| Rendah | 12.2 ms | 12.4 ms (~69 FPS termasuk logik) | 70 |
+| Sederhana | 19.6 ms | 19.5 ms (~46 FPS) | 94 |
+| Tinggi | 25.9 ms | 26.8 ms (~34 FPS) | 107 |
+| Ultra | 26.7 ms | 31.3 ms (~30 FPS) | 107 |
+
+- Logik game (fizik, trafik, orang ramai, kuasa, tugas): ~2.2 ms setiap frame.
+- **Belum diukur:** Laptop L dengan pengecas dan GPU NVIDIA, serta Laptop D. Sila tekan F3 dalam game untuk lihat FPS sebenar.
+
+### Had FASA 4 (jujur)
+- Setiap superhero ada **satu** kuasa sahaja. Kekunci 1–4 belum digunakan (dirancang untuk alat dalam FASA 5).
+- Tugas masih ringkas: satu tugas bagi setiap watak, berulang. Tiada cerita bersambung.
+- Orang ramai hanya lari atau jatuh bila kuasa dipakai. Polis belum bertindak balas (FASA 5 — Jenayah).
+- Uniform guna lencana rekaan berbentuk mudah, tiada tulisan pada lencana.
+- Pancutan air bomba ialah zarah, bukan simulasi air sebenar.
 ### FASA 3 — Bandar hidup ✅
 - **Orang ramai** (`src/npc/`):
   - 4 jenis badan: lelaki rambut pendek, perempuan rambut panjang, perempuan bertudung, lelaki botak. Warna kulit, baju, seluar dan rambut rawak. Saiz badan berbeza sedikit.
@@ -196,8 +325,8 @@ Setiap frame ~47 draw call. Segi tiga: ~134 ribu (Rendah) hingga ~240 ribu (Ting
 - Git dan GitHub CLI dipasang di Laptop L. Repo guna `core.longpaths=true` sebab laluan folder panjang.
 
 ## Seterusnya
-1. Abang Mie cuba di Laptop L (Chrome, GPU NVIDIA) dan Laptop D, kemudian laporkan FPS (F3). Cuba tukar Waktu dan Cuaca dalam menu.
-2. FASA 4: watak. Pilih/ubah rupa pemain, pakaian, animasi lebih banyak, kanak-kanak dalam orang ramai (bukan sasaran).
+1. Abang Mie cuba PILIH WATAK di Laptop L (dengan pengecas, Chrome, GPU NVIDIA) dan Laptop D, kemudian laporkan FPS (F3).
+2. FASA 5: jenayah. Tahap dikehendaki, polis mengejar, sekatan jalan, penjara/hospital, alat (kekunci 1–4).
 
 ## Cara jalankan
 ```

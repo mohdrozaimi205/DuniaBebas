@@ -35,6 +35,8 @@ export class Vehicle {
   locked: boolean;
   health = 100;
   lightsOn = false;
+  /** siren & lampu kecemasan (kenderaan perkhidmatan) */
+  siren = false;
   alarmUntil = 0;
   speed = 0; // m/s, positif = ke hadapan
   steerAngle = 0;

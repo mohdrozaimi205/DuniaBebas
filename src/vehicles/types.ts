@@ -10,6 +10,8 @@ export interface VehicleSpec {
   kind: VehicleKind;
   body: BodyType;
   livery?: string;
+  /** kenderaan perkhidmatan (polis, bomba...) - bukan trafik biasa */
+  service?: boolean;
   length: number;
   width: number;
   mass: number;
@@ -28,7 +30,7 @@ export const SPECS: Record<string, VehicleSpec> = Object.fromEntries(
   Object.entries(data as Record<string, Omit<VehicleSpec, 'id'>>).map(([id, s]) => [id, { id, ...s }]),
 );
 
-export const CAR_TYPES = Object.values(SPECS).filter((s) => s.kind === 'car').map((s) => s.id);
+export const CAR_TYPES = Object.values(SPECS).filter((s) => s.kind === 'car' && !s.service).map((s) => s.id);
 
 /** Semak data kenderaan supaya fail JSON yang salah dikesan awal. */
 export function validateSpec(s: VehicleSpec): string[] {

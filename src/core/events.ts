@@ -1,6 +1,6 @@
 /** Saluran peristiwa permainan. FASA 5 (polis & tahap dikehendaki) akan mendengar 'jenayah'. */
 export interface CrimeEvent {
-  type: 'curi_kenderaan' | 'rampas_kenderaan' | 'langgar_kenderaan' | 'langgar_pejalan';
+  type: 'curi_kenderaan' | 'rampas_kenderaan' | 'langgar_kenderaan' | 'langgar_pejalan' | 'serangan_kuasa';
   x: number;
   z: number;
   time: number;

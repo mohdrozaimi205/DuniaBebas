@@ -46,5 +46,47 @@
     "length": 6.2, "width": 2.3, "mass": 1200, "engine": 9000, "maxSpeed": 22, "brake": 0, "steer": 1.0,
     "wheelRadius": 0, "wheelbase": 0, "track": 0, "seatHeight": 0.6,
     "colors": ["#f5f5f5", "#d63031", "#0984e3", "#fdcb6e"]
+  },
+  "polis": {
+    "label": "Peronda Polis", "kind": "car", "body": "sedan", "livery": "polis", "service": true,
+    "length": 4.6, "width": 1.82, "mass": 1400, "engine": 5200, "maxSpeed": 58, "brake": 32, "steer": 0.55,
+    "wheelRadius": 0.34, "wheelbase": 2.72, "track": 1.58, "seatHeight": 0.55,
+    "colors": ["#1b2a4a"]
+  },
+  "ambulans": {
+    "label": "Ambulans", "kind": "car", "body": "van", "livery": "ambulans", "service": true,
+    "length": 5.2, "width": 2.0, "mass": 2300, "engine": 5600, "maxSpeed": 44, "brake": 36, "steer": 0.5,
+    "wheelRadius": 0.36, "wheelbase": 3.1, "track": 1.72, "seatHeight": 0.85,
+    "colors": ["#f6f6f6"]
+  },
+  "bomba": {
+    "label": "Jentera Bomba", "kind": "car", "body": "van", "livery": "bomba", "service": true,
+    "length": 6.6, "width": 2.3, "mass": 5200, "engine": 11000, "maxSpeed": 36, "brake": 60, "steer": 0.45,
+    "wheelRadius": 0.46, "wheelbase": 3.9, "track": 1.95, "seatHeight": 1.0,
+    "colors": ["#c62828"]
+  },
+  "tentera": {
+    "label": "Trak Peronda Tentera", "kind": "car", "body": "pickup", "livery": "tentera", "service": true,
+    "length": 5.3, "width": 1.95, "mass": 2300, "engine": 6200, "maxSpeed": 42, "brake": 36, "steer": 0.48,
+    "wheelRadius": 0.42, "wheelbase": 3.15, "track": 1.68, "seatHeight": 0.85,
+    "colors": ["#4b5320"]
+  },
+  "kastam": {
+    "label": "SUV Kastam", "kind": "car", "body": "suv", "livery": "kastam", "service": true,
+    "length": 4.75, "width": 1.92, "mass": 1950, "engine": 6000, "maxSpeed": 52, "brake": 34, "steer": 0.5,
+    "wheelRadius": 0.38, "wheelbase": 2.8, "track": 1.64, "seatHeight": 0.75,
+    "colors": ["#1c2541"]
+  },
+  "keselamatan": {
+    "label": "Motosikal Pengawal", "kind": "moto", "body": "moto", "livery": "keselamatan", "service": true,
+    "length": 1.95, "width": 0.72, "mass": 170, "engine": 950, "maxSpeed": 34, "brake": 6, "steer": 0.5,
+    "wheelRadius": 0.3, "wheelbase": 1.28, "track": 0.32, "seatHeight": 0.75,
+    "colors": ["#f2f2f2"]
+  },
+  "botPantai": {
+    "label": "Bot Pengawal Pantai", "kind": "boat", "body": "boat", "livery": "pantai", "service": true,
+    "length": 6.6, "width": 2.4, "mass": 1400, "engine": 11000, "maxSpeed": 25, "brake": 0, "steer": 1.0,
+    "wheelRadius": 0, "wheelbase": 0, "track": 0, "seatHeight": 0.6,
+    "colors": ["#ff7a00"]
   }
 }

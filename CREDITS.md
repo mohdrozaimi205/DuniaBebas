@@ -20,6 +20,10 @@ FASA 3 juga tidak menggunakan fail aset luar:
 - Orang ramai, payung, langit, awan (shader noise), bulan, bintang, hujan dan peta mini dijana dengan kod.
 - Bunyi bandar (trafik, ombak, burung, cengkerik, hujan, angin, guruh) dijana terus dengan Web Audio API. Tiada fail audio.
 
+FASA 4 juga tidak menggunakan fail aset luar:
+- Semua 20 watak, uniform, lencana, kostum superhero (Helang Merah, Kilat Bayu, Gagah Besi, Petir Senja, Puteri Minda, Perisai Nur), kenderaan perkhidmatan dan kesan kuasa dijana dengan kod. Semua nama dan rupa adalah rekaan asli: tiada superhero, agensi atau logo sebenar.
+- Bunyi siren, petir, perisai dan pancutan air dijana terus dengan Web Audio API.
+
 Semua nama tempat, kedai, bendera dan mercu tanda ialah rekaan asli.
 
 Aset CC0 yang ditambah kemudian (Kenney, Quaternius, Poly Haven, ambientCG) akan direkodkan di sini berserta pautan dan lesen.

@@ -289,4 +289,143 @@ export class Sfx {
     const k = Math.min(1, intensity / 40);
     this.noise(0.3 + k * 0.4, 'lowpass', 600 + k * 1500, 0.25 + k * 0.6);
   }
+
+  // ---------------- FASA 4: siren & kuasa ----------------
+  private siren: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
+  private loopFx = new Map<string, { src: AudioScheduledSourceNode[]; gain: GainNode; filt?: BiquadFilterNode }>();
+
+  /** Siren kenderaan perkhidmatan (wee-woo). kind: 0 polis/kastam, 1 ambulans/bomba (naik-turun perlahan). */
+  setSiren(on: boolean, kind = 0): void {
+    const c = this.ctx;
+    if (!c) return;
+    if (on && !this.siren) {
+      const osc = c.createOscillator(); osc.type = 'sawtooth';
+      const lfo = c.createOscillator(); lfo.type = kind ? 'sine' : 'square'; lfo.frequency.value = kind ? 0.45 : 1.6;
+      const lg = c.createGain(); lg.gain.value = kind ? 380 : 240;
+      osc.frequency.value = kind ? 1000 : 820;
+      lfo.connect(lg).connect(osc.frequency);
+      const filt = c.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = 1300; filt.Q.value = 0.7;
+      const gain = c.createGain(); gain.gain.value = 0;
+      osc.connect(filt).connect(gain).connect(this.master);
+      osc.start(); lfo.start();
+      gain.gain.setTargetAtTime(0.1, c.currentTime, 0.05);
+      this.siren = { osc, lfo, gain };
+    } else if (!on && this.siren) {
+      const s = this.siren;
+      this.siren = null;
+      s.gain.gain.setTargetAtTime(0, c.currentTime, 0.05);
+      setTimeout(() => { s.osc.stop(); s.lfo.stop(); s.gain.disconnect(); }, 300);
+    }
+  }
+
+  private noiseSrc(c: AudioContext): AudioBufferSourceNode {
+    const n = c.createBufferSource();
+    n.buffer = this.noiseBuf;
+    n.loop = true;
+    return n;
+  }
+
+  /** Bunyi berterusan untuk kuasa: angin terbang/lari, dengung perisai, telekinesis. level 0 = senyap. */
+  setLoop(id: 'angin' | 'dengung' | 'minda', level: number, pitch = 1): void {
+    const c = this.ctx;
+    if (!c || !this.noiseBuf) return;
+    let l = this.loopFx.get(id);
+    if (level > 0.01 && !l) {
+      const gain = c.createGain(); gain.gain.value = 0;
+      gain.connect(this.master);
+      if (id === 'angin') {
+        const n = this.noiseSrc(c);
+        const filt = c.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = 500; filt.Q.value = 0.6;
+        n.connect(filt).connect(gain); n.start();
+        l = { src: [n], gain, filt };
+      } else {
+        const o1 = c.createOscillator(); o1.type = id === 'dengung' ? 'triangle' : 'sine';
+        const o2 = c.createOscillator(); o2.type = 'sine';
+        o1.frequency.value = id === 'dengung' ? 110 : 220; o2.frequency.value = id === 'dengung' ? 112.5 : 331;
+        const filt = c.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 900;
+        o1.connect(filt); o2.connect(filt); filt.connect(gain); o1.start(); o2.start();
+        l = { src: [o1, o2], gain, filt };
+      }
+      this.loopFx.set(id, l);
+    }
+    if (!l) return;
+    const t = c.currentTime;
+    l.gain.gain.setTargetAtTime(Math.min(1, level) * (id === 'angin' ? 0.16 : 0.07), t, 0.1);
+    if (id === 'angin' && l.filt) l.filt.frequency.setTargetAtTime(300 + pitch * 900, t, 0.1);
+    if (id !== 'angin' && l.filt) l.filt.frequency.setTargetAtTime(500 + pitch * 800, t, 0.1);
+    if (level <= 0.01) {
+      this.loopFx.delete(id);
+      const ll = l;
+      setTimeout(() => { for (const s of ll.src) s.stop(); ll.gain.disconnect(); }, 600);
+    }
+  }
+
+  /** Petir dilepaskan: retak elektrik pendek + dentuman. */
+  zap(): void {
+    const c = this.ctx;
+    if (!c || !this.noiseBuf) return;
+    const t = c.currentTime;
+    const n = c.createBufferSource(); n.buffer = this.noiseBuf;
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    n.connect(hp).connect(g).connect(this.master);
+    n.start(t); n.stop(t + 0.4);
+    this.boom(0.6);
+  }
+
+  /** Dentuman (hentakan bumi, petir kena sasaran). */
+  boom(strength = 1): void {
+    const c = this.ctx;
+    if (!c || !this.noiseBuf) return;
+    const t = c.currentTime;
+    const n = c.createBufferSource(); n.buffer = this.noiseBuf;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.9 * strength, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    n.connect(lp).connect(g).connect(this.master);
+    n.start(t); n.stop(t + 1.3);
+    const o = c.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.6);
+    const og = c.createGain();
+    og.gain.setValueAtTime(0.5 * strength, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    o.connect(og).connect(this.master); o.start(t); o.stop(t + 0.75);
+  }
+
+  /** Bunyi wus (mula terbang, lontar kereta). */
+  whoosh(): void {
+    const c = this.ctx;
+    if (!c || !this.noiseBuf) return;
+    const t = c.currentTime;
+    const n = c.createBufferSource(); n.buffer = this.noiseBuf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(1800, t + 0.45);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    n.connect(bp).connect(g).connect(this.master); n.start(t); n.stop(t + 0.65);
+  }
+
+  /** Bunyi ting: tugas selesai / langkah tugas. big = tugas tamat. */
+  chime(big = false): void {
+    const c = this.ctx;
+    if (!c) return;
+    const t = c.currentTime;
+    const notes = big ? [523, 659, 784, 1047] : [784, 1047];
+    notes.forEach((f, i) => {
+      const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+      const g = c.createGain();
+      const s = t + i * 0.09;
+      g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.18, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.5);
+      o.connect(g).connect(this.master); o.start(s); o.stop(s + 0.55);
+    });
+  }
+
+  /** Pancutan air bomba (berterusan semasa ditahan). */
+  setSpray(on: boolean): void {
+    this.setLoop('angin', on ? 0.8 : 0, 1.4);
+  }
 }

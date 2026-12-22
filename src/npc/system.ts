@@ -14,7 +14,8 @@ import { CrowdRenderer, VARIANTS, type CrowdLook } from './crowd';
  * Orang ramai Seri Bayu: berjalan di kaki lima, menunggu & melintas di lintasan zebra,
  * duduk di bangku/kedai mamak, berpayung bila hujan, lari bila ada jenayah,
  * mengelak kenderaan, dan jatuh (tanpa darah) bila dilanggar - kemudian bangun & lari.
- * Hanya orang dewasa; tiada kanak-kanak dalam orang ramai.
+ * Ada kanak-kanak (~8%) yang TIDAK PERNAH jadi sasaran: kenderaan & kuasa tidak menjatuhkan mereka -
+ * mereka sentiasa sempat mengelak / lari.
  */
 
 type State = 'walk' | 'wait' | 'idle' | 'sit' | 'flee' | 'down' | 'getup' | 'dodge';
@@ -121,17 +122,19 @@ export class NpcSystem {
     const fem = v.body === 'perempuan';
     const shirt = r.pick(SHIRT);
     const kurung = fem && r.chance(0.5);
+    const child = r.chance(0.08);
     const look: CrowdLook = {
       variant,
       skin: new THREE.Color(r.pick(SKIN)),
       shirt: new THREE.Color(shirt),
       pants: new THREE.Color(kurung ? shirt : r.pick(PANTS)),
       hair: new THREE.Color(v.hairStyle === 'tudung' ? r.pick(TUDUNG) : v.hairStyle === 'botak' ? '#2a211b' : r.pick(HAIR)),
-      scale: fem ? r.range(0.9, 0.99) : r.range(0.95, 1.05),
+      scale: child ? r.range(0.58, 0.7) : fem ? r.range(0.9, 0.99) : r.range(0.95, 1.05),
+      child,
     };
     if (kurung) look.pants.multiplyScalar(0.92);
     return {
-      active: false, x: 0, z: 0, y: 0, heading: 0, speed: 0, cruise: r.range(1.05, 1.55), from: 0, to: 0,
+      active: false, x: 0, z: 0, y: 0, heading: 0, speed: 0, cruise: child ? r.range(0.95, 1.3) : r.range(1.05, 1.55), from: 0, to: 0,
       side: r.range(-0.45, 0.45), state: 'walk', timer: 0, look, umbColor: new THREE.Color(r.pick(UMB)),
       umbrella: false, phase: r.range(0, 10), sit: 0, seat: -1, crossing: false,
       vx: 0, vy: 0, vz: 0, tilt: 0, tiltV: 0, fleeFrom: new THREE.Vector2(),
@@ -161,7 +164,7 @@ export class NpcSystem {
   private spawn(a: Npc, player: THREE.Vector3, minR: number, maxR: number, frustum: THREE.Frustum | null): boolean {
     const r = this.rng;
     // 15% di tempat duduk
-    if (r.chance(0.15) && this.seats.length) {
+    if (!a.look.child && r.chance(0.15) && this.seats.length) {
       for (let t = 0; t < 6; t++) {
         const si = r.int(0, this.seats.length - 1);
         if (this.seatTaken[si] >= 0) continue;
@@ -518,6 +521,17 @@ export class NpcSystem {
     const dx = a.x - p.x, dz = a.z - p.z;
     const lon = dx * ux + dz * uz;
     const lat = dx * uz - dz * ux;
+    if (Math.abs(lon) < hl && Math.abs(lat) < hw && a.y < p.y + 1.5 && a.look.child) {
+      // kanak-kanak tidak pernah dilanggar: sentiasa sempat melompat keluar dari laluan
+      const side = Math.sign(lat) || 1;
+      const delta = side * (hw + 0.35) - lat;
+      a.x += uz * delta; a.z -= ux * delta;
+      a.vx = uz * side * 3.5; a.vz = -ux * side * 3.5;
+      a.heading = Math.atan2(a.vx, a.vz);
+      a.state = 'dodge';
+      a.timer = 0.6;
+      return;
+    }
     if (Math.abs(lon) < hl && Math.abs(lat) < hw && a.y < p.y + 1.5) {
       // dilanggar: terpelanting ke hadapan & ke tepi (kartun, tanpa darah)
       const k = Math.abs(sp);
@@ -549,6 +563,48 @@ export class NpcSystem {
     }
   }
 
+  /**
+   * Kuasa (hentakan/petir): orang DEWASA dalam radius terpelanting & jatuh (kartun, tanpa darah).
+   * Kanak-kanak tidak pernah jadi sasaran: mereka hanya lari. Pulangkan bilangan yang jatuh.
+   */
+  blast(x: number, z: number, r: number, strength: number): number {
+    let n = 0;
+    for (const a of this.npcs) {
+      if (!a.active || a.state === 'down' || a.state === 'getup') continue;
+      const dx = a.x - x, dz = a.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d > r) continue;
+      const k = (1 - d / r) * strength;
+      if (a.look.child || k < 1.5) { this.startFlee(a, x, z, this.rng.range(7, 11)); continue; }
+      const ux = d > 0.01 ? dx / d : 1, uz = d > 0.01 ? dz / d : 0;
+      if (a.seat >= 0) { this.seatTaken[a.seat] = -1; a.seat = -1; }
+      a.state = 'down';
+      a.vx = ux * k; a.vz = uz * k;
+      a.vy = Math.min(6, 2 + k * 0.4);
+      a.tilt = 0; a.tiltV = 4 + k * 0.3;
+      a.timer = 3.5 + Math.random() * 2;
+      a.heading = Math.atan2(-ux, -uz);
+      a.sit = 0;
+      n++;
+    }
+    this.panic(x, z, r * 2.5);
+    if (n > 0) this.events.emit('jenayah', { type: 'serangan_kuasa', x, z, time: this.time });
+    return n;
+  }
+
+  /** Perisai/larian: orang dalam radius melangkah ke tepi (tidak jatuh). */
+  shove(x: number, z: number, r: number): void {
+    for (const a of this.npcs) {
+      if (!a.active || a.state === 'down' || a.state === 'getup' || a.state === 'sit' || a.state === 'dodge') continue;
+      const dx = a.x - x, dz = a.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d > r || d < 1e-3) continue;
+      a.vx = (dx / d) * 4; a.vz = (dz / d) * 4;
+      a.heading = Math.atan2(a.vx, a.vz);
+      a.state = 'dodge';
+      a.timer = 0.5;
+    }
+  }
   /** Bunyi hon: orang di hadapan kenderaan beralih. */
   honk(v: Vehicle): void {
     const p = v.currPos;

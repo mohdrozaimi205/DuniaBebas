@@ -21,9 +21,13 @@ import { Rain } from './world/rain';
 import { LampLights } from './world/lamplights';
 import { NpcSystem } from './npc/system';
 import { Minimap, type Blip } from './ui/minimap';
+import { ROLE_BY_ID, lookFor, sanitizeChoice, type CharacterChoice } from './characters/roles';
+import { PowerSystem } from './powers/powers';
+import { MissionRunner } from './missions/runner';
+import { CharSelect } from './ui/charselect';
 
 // ---------- Tetapan tersimpan ----------
-interface Settings { preset?: PresetId; cap: number; dynres: boolean; showFps: boolean; sens: number; time: TimeMode; weather: WeatherKind | 'auto' }
+interface Settings { preset?: PresetId; cap: number; dynres: boolean; showFps: boolean; sens: number; time: TimeMode; weather: WeatherKind | 'auto'; character?: CharacterChoice }
 const KEY = 'duniabebas.settings.v1';
 function loadSettings(): Settings {
   const def: Settings = { cap: 0, dynres: true, showFps: false, sens: 1, time: 'kitaran', weather: 'auto' };
@@ -66,7 +70,8 @@ async function boot(): Promise<void> {
   scene.add(water);
   const waterTime = (water.material as THREE.ShaderMaterial).uniforms.uTime;
 
-  const player = new Player(physics, city.spawn);
+  let choice = sanitizeChoice(settings.character);
+  const player = new Player(physics, city.spawn, lookFor(choice));
   scene.add(player.model);
   const cam = new ThirdPersonCamera(camera, physics);
   cam.sensitivity = 0.0022 * settings.sens;
@@ -82,6 +87,23 @@ async function boot(): Promise<void> {
   npcs.density = crowdDensity(clock.hour);
   npcs.rain = weather.params.rain;
   npcs.populate(player.renderPos);
+  const powers = new PowerSystem(scene, physics, player, vehicles, npcs, sfx, sky, camera);
+  const missions = new MissionRunner(scene, player, vehicles, powers, sfx, events);
+  const charsel = new CharSelect();
+  /** Guna watak: rupa, kuasa, tugas & kenderaan sendiri. */
+  const applyCharacter = (c: CharacterChoice, announce: boolean) => {
+    choice = c;
+    const role = ROLE_BY_ID[c.role];
+    player.setLook(lookFor(c));
+    powers.setPower(role.power ?? null);
+    missions.setMission(role.mission);
+    if (role.vehicle && vehicles.state === 'foot') vehicles.spawnOwned(role.vehicle);
+    $('char-label').textContent = `Watak: ${role.name}`;
+    settings.character = c;
+    saveSettings();
+    if (announce) events.emit('subtitle', { text: `Anda kini ${role.name}.` + (role.vehicle ? ' Kenderaan anda diletak berhampiran.' : '') + ' Tekan J untuk tugas.', seconds: 5 });
+  };
+  applyCharacter(choice, false);
   const lampLights = new LampLights(scene, city.lamps, LAMP_LIGHTS[preset.id]);
   const rain = new Rain(RAIN_DROPS[preset.id]);
   scene.add(rain.mesh);
@@ -161,6 +183,7 @@ async function boot(): Promise<void> {
     saveSettings();
   };
   $('btn-reload').onclick = () => location.reload();
+  $('btn-char').onclick = () => charsel.open(choice, (c) => applyCharacter(c, true));
   const selTime = $<HTMLSelectElement>('sel-time');
   selTime.value = settings.time;
   selTime.onchange = () => {
@@ -233,6 +256,7 @@ async function boot(): Promise<void> {
   const healthBar = $('bar-health'), staminaBar = $('bar-stamina'), locEl = $('loc-name'), moneyEl = $('hud-money');
   const vehHud = $('veh-hud'), vehSpeed = $('veh-speed'), vehName = $('veh-name'), vehBar = $('bar-veh'), promptEl = $('prompt');
   const subEl = $('subtitle');
+  const powerHud = $('power-hud'), crosshair = $('crosshair'), missionHud = $('mission-hud'), missionIdle = $('mission-idle');
   let subTimer = 0;
   events.on('subtitle', (e) => {
     subEl.textContent = e.text;
@@ -278,6 +302,7 @@ async function boot(): Promise<void> {
       const { steps, alpha } = loop.advance(dt);
       for (let i = 0; i < steps; i++) {
         if (vehicles.state === 'foot') player.fixedUpdate(loop.step, input, cam.yaw);
+        powers.fixedUpdate(loop.step);
         vehicles.fixedUpdate(loop.step, input);
         physics.step();
         if (vehicles.state === 'foot') player.postPhysics();
@@ -295,8 +320,22 @@ async function boot(): Promise<void> {
     if (vc) {
       cam.update(dt, input, vc.target, { excludeBody: vehicles.current!.body, distance: vc.distance, height: vc.height, followYaw: vc.yaw, speed: vc.speed });
     } else {
-      cam.update(dt, input, player.renderPos, { excludeCollider: player.collider, sprinting: player.sprinting && player.speed > 5 });
+      const fast = (player.sprinting && player.speed > 5) || (player.flying && player.speed > 15) || (player.speedMul > 2 && player.speed > 8);
+      cam.update(dt, input, player.renderPos, { excludeCollider: player.collider, sprinting: fast });
     }
+    // ---- kuasa & tugas (sebelum input.endFrame supaya tekanan kekunci dibaca) ----
+    powers.update(dt, playing ? input : null, vehicles.state === 'foot');
+    missions.update(dt, playing ? input : null, playing, camera.position);
+    if (playing && input.wasPressed('KeyK')) {
+      const role = ROLE_BY_ID[choice.role];
+      if (!role.vehicle) events.emit('subtitle', { text: 'Watak ini tiada kenderaan sendiri.', seconds: 2 });
+      else if (vehicles.state !== 'foot') events.emit('subtitle', { text: 'Keluar dari kenderaan dahulu.', seconds: 2 });
+      else {
+        vehicles.spawnOwned(role.vehicle);
+        events.emit('subtitle', { text: role.vehicle === 'botPantai' ? 'Bot peronda menunggu di jeti.' : 'Kenderaan anda diletak berhampiran (lihat peta mini).', seconds: 3 });
+      }
+    }
+    if (powers.shake > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).multiplyScalar(powers.shake * 0.35));
     input.endFrame();
 
     // ---- orang ramai ----
@@ -346,7 +385,10 @@ async function boot(): Promise<void> {
         const role = vehicles.roles.get(v);
         if (role === 'boat') blips.push({ x: v.currPos.x, z: v.currPos.z, color: '#4cc9f0', size: 3.5 });
         else if (role === 'parked' && v.currPos.distanceTo(focus) < 120) blips.push({ x: v.currPos.x, z: v.currPos.z, color: '#ffd166', size: 2.6 });
+        else if (role === 'owned') blips.push({ x: v.currPos.x, z: v.currPos.z, color: '#7dff9b', size: 4 });
       }
+      const mb = missions.blip();
+      if (mb) blips.push({ x: mb.x, z: mb.z, color: '#ff4fd8', size: 6 });
     }
     if (playing && mapTimer > 33) {
       mapTimer = 0;
@@ -391,6 +433,30 @@ async function boot(): Promise<void> {
       staminaBar.style.width = `${player.stamina}%`;
       locEl.textContent = zoneName(player.renderPos.x, player.renderPos.z);
       moneyEl.textContent = `RM ${player.money.toLocaleString('ms-MY')}`;
+      const ph = powers.hud();
+      powerHud.classList.toggle('hidden', !ph.visible);
+      if (ph.visible) {
+        $('power-label').textContent = ph.name;
+        $('power-state').textContent = ph.active ? 'AKTIF' : ph.cooldown > 0 ? 'bertenang' : 'sedia';
+        $('power-name').classList.toggle('on', ph.active);
+        $('bar-energy').style.width = `${ph.energy}%`;
+        $('bar-cool').style.width = `${(1 - ph.cooldown) * 100}%`;
+        $('power-hint').textContent = ph.hint;
+      }
+      const pw = powers.power;
+      crosshair.classList.toggle('hidden', !(vehicles.state === 'foot' && (pw === 'petir' || pw === 'telekinesis')));
+      const mh = missions.hud(focus);
+      missionHud.classList.toggle('hidden', !mh.title);
+      missionIdle.classList.toggle('hidden', !mh.idle);
+      missionIdle.textContent = mh.idle;
+      if (mh.title) {
+        $('mission-name').textContent = mh.title;
+        $('mission-timer').textContent = mh.timer;
+        $('mission-text').textContent = mh.text;
+        $('mission-dist').textContent = mh.dist;
+        $('mission-prog-wrap').classList.toggle('hidden', mh.progress <= 0);
+        $('mission-prog').style.width = `${mh.progress * 100}%`;
+      }
       if (settings.showFps) {
         const info = gr.renderer.info;
         fpsEl.textContent =
@@ -400,6 +466,7 @@ async function boot(): Promise<void> {
           `Draw call ${info.render.calls} · Segi tiga ${(info.render.triangles / 1000).toFixed(0)}k\n` +
           `NPC ${npcs.stats.active} aktif · ${npcs.stats.near}+${npcs.stats.far} dilukis · Lampu ${lampLights.count}\n` +
           `Jam ${clock.label} · ${weather.label} · basah ${Math.round(weather.wetness * 100)}%\n` +
+          `Watak ${ROLE_BY_ID[choice.role].name}${powers.power ? ` · tenaga ${Math.round(powers.meter.energy)}` : ''}\n` +
           `GPU ${gr.gpuName.slice(0, 60)}`;
       }
     }
@@ -437,6 +504,11 @@ async function boot(): Promise<void> {
     water,
     gr,
     applyPreset: (id: PresetId) => applyPreset(PRESETS[id]),
+    powers,
+    missions,
+    charsel,
+    applyCharacter: (c: CharacterChoice) => applyCharacter(sanitizeChoice(c), true),
+    get choice() { return choice; },
   };
 }
 

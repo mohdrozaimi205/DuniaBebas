@@ -22,7 +22,21 @@
       <div class="bar"><i id="bar-health"></i></div>
       <div class="bar stamina"><i id="bar-stamina"></i></div>
     </div>
-    <div id="hud-hint">WASD gerak · Tetikus kamera · Shift lari · Space lompat · F curi/naik kenderaan · M peta · F3 FPS · Esc menu</div>
+    <div id="hud-hint">WASD gerak · Shift lari · Space lompat · F kenderaan · Q kuasa · J tugas · E tindakan · K panggil kenderaan · G siren · M peta · Esc menu</div>
+    <div id="power-hud" class="hidden">
+      <div id="power-name"><span id="power-label">Kuasa</span><span id="power-state"></span></div>
+      <div class="bar energy"><i id="bar-energy"></i></div>
+      <div class="bar cool"><i id="bar-cool"></i></div>
+      <div id="power-hint"></div>
+    </div>
+    <div id="crosshair" class="hidden"></div>
+    <div id="mission-hud" class="hidden">
+      <div id="mission-title"><span id="mission-name"></span><span id="mission-timer"></span></div>
+      <div id="mission-text"></div>
+      <div id="mission-dist"></div>
+      <div class="bar mprog hidden" id="mission-prog-wrap"><i id="mission-prog"></i></div>
+    </div>
+    <div id="mission-idle" class="hidden"></div>
     <div id="bigmap" class="hidden"><canvas id="bigmap-canvas" width="1040" height="1060"></canvas></div>
     <div id="veh-hud" class="hidden">
       <div id="veh-speed">0</div><div id="veh-unit">km/j</div>
@@ -39,10 +53,12 @@
   <div id="overlay">
     <div class="panel">
       <h1>DUNIA <span>BEBAS</span></h1>
-      <p class="tag">Seri Bayu, Malaysia · FASA 3</p>
+      <p class="tag">Seri Bayu, Malaysia · FASA 4</p>
       <div id="loading">Memuatkan bandar…</div>
       <div id="menu" class="hidden">
         <button id="btn-play" class="primary">MAIN</button>
+        <button id="btn-char">PILIH WATAK</button>
+        <div id="char-label"></div>
         <div class="settings">
           <label>Preset grafik
             <select id="sel-preset"></select>

@@ -14,6 +14,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const Zax = new THREE.Vector3(0, 0, 1);
 const Xax = new THREE.Vector3(1, 0, 0);
+const BEACON_COLORS = [new THREE.Color(1, 0.05, 0.05), new THREE.Color(0.1, 0.3, 1), new THREE.Color(1, 0.6, 0.05)];
 
 interface TypeMeshes {
   body: THREE.InstancedMesh;
@@ -32,6 +33,9 @@ export class VehicleRenderer {
   private types: Record<string, TypeMeshes> = {};
   private wheels: THREE.InstancedMesh;
   private wheelCount = 0;
+  /** lampu siren semua kenderaan = 1 draw call */
+  private beacons: THREE.InstancedMesh;
+  private beaconCount = 0;
 
   constructor(maxPerType: number, clearcoat: boolean) {
     const glassMat = new THREE.MeshStandardMaterial({ color: '#0e151c', roughness: 0.06, metalness: 0.9, envMapIntensity: 1.6 });
@@ -57,6 +61,7 @@ export class VehicleRenderer {
       const mk = (geo: THREE.BufferGeometry, mat: THREE.Material, shadow: boolean) => {
         const im = new THREE.InstancedMesh(geo, mat, maxPerType);
         im.count = 0;
+        im.visible = false; // jenis tanpa kenderaan: tiada draw call
         im.frustumCulled = false;
         im.castShadow = shadow;
         im.receiveShadow = shadow;
@@ -77,6 +82,14 @@ export class VehicleRenderer {
     this.wheels.castShadow = true;
     this.wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.group.add(this.wheels);
+    const bg = new THREE.SphereGeometry(1, 10, 6);
+    bg.scale(0.11, 0.07, 0.13);
+    this.beacons = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ toneMapped: false }), 64);
+    this.beacons.count = 0;
+    this.beacons.frustumCulled = false;
+    this.beacons.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.beacons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(64 * 3), 3);
+    this.group.add(this.beacons);
   }
 
   add(v: Vehicle): void {
@@ -84,6 +97,7 @@ export class VehicleRenderer {
     v.index = t.list.length;
     t.list.push(v);
     t.body.count = t.glass.count = t.lights.count = t.list.length;
+    t.body.visible = t.glass.visible = t.lights.visible = true;
     t.body.setColorAt(v.index, v.color);
     t.body.instanceColor!.needsUpdate = true;
   }
@@ -91,6 +105,7 @@ export class VehicleRenderer {
   /** Kemas kini matriks semua kenderaan (dipanggil setiap frame selepas interpolasi). */
   update(time: number, hidden: Set<Vehicle> = new Set()): void {
     this.wheelCount = 0;
+    this.beaconCount = 0;
     for (const t of Object.values(this.types)) {
       for (const v of t.list) {
         const i = v.index;
@@ -111,7 +126,7 @@ export class VehicleRenderer {
         const alarm = v.alarmUntil > time && Math.floor(time * 3) % 2 === 0;
         const k = alarm ? 3 : v.lightsOn ? 2.2 : v.engineOn ? 0.55 : 0.25;
         t.lights.setColorAt(i, _c.setScalar(k));
-        if (!hidden.has(v)) this.addWheels(v);
+        if (!hidden.has(v)) { this.addWheels(v); this.addBeacons(v, time); }
       }
       t.body.instanceMatrix.needsUpdate = true;
       t.glass.instanceMatrix.needsUpdate = true;
@@ -120,6 +135,30 @@ export class VehicleRenderer {
     }
     this.wheels.count = this.wheelCount;
     this.wheels.instanceMatrix.needsUpdate = true;
+    this.beacons.count = this.beaconCount;
+    this.beacons.visible = this.beaconCount > 0;
+    this.beacons.instanceMatrix.needsUpdate = true;
+    this.beacons.instanceColor!.needsUpdate = true;
+  }
+
+  private addBeacons(v: Vehicle, time: number): void {
+    const list = v.geo.beacons;
+    for (let i = 0; i < list.length && this.beaconCount < 64; i++) {
+      const b = list[i];
+      _w.makeTranslation(b.p.x, b.p.y, b.p.z);
+      _m.multiplyMatrices(v.matrix, _w);
+      this.beacons.setMatrixAt(this.beaconCount, _m);
+      const base = BEACON_COLORS[b.c];
+      let k = 0.12;
+      if (v.siren) {
+        // merah & biru berselang dengan kelip berganda; kuning berputar
+        const t = time * 2.6 + (b.c === 1 ? 0.5 : 0) + (b.c === 2 ? i * 0.25 : 0);
+        const ph = t - Math.floor(t);
+        k = b.c === 2 ? 0.4 + 2.6 * Math.max(0, Math.sin(t * Math.PI * 2)) : (ph < 0.12 || (ph > 0.2 && ph < 0.32)) ? 4 : 0.15;
+      }
+      this.beacons.setColorAt(this.beaconCount, _c.copy(base).multiplyScalar(k));
+      this.beaconCount++;
+    }
   }
 
   private addWheels(v: Vehicle): void {

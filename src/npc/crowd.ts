@@ -135,7 +135,7 @@ interface Slot {
   cap: number;
 }
 
-export interface CrowdLook { variant: number; skin: THREE.Color; shirt: THREE.Color; pants: THREE.Color; hair: THREE.Color; scale: number }
+export interface CrowdLook { variant: number; skin: THREE.Color; shirt: THREE.Color; pants: THREE.Color; hair: THREE.Color; scale: number; child?: boolean }
 
 export class CrowdRenderer {
   readonly group = new THREE.Group();

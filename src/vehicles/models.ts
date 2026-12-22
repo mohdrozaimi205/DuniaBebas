@@ -14,6 +14,23 @@ export interface VehicleGeo {
   seat: THREE.Vector3;
   /** pintu pemandu (tempatan) - tempat pemain berdiri sebelum masuk */
   door: THREE.Vector3;
+  /** lampu kecemasan (siren): kedudukan tempatan & warna 0 merah, 1 biru, 2 kuning */
+  beacons: Beacon[];
+}
+
+export interface Beacon { p: THREE.Vector3; c: 0 | 1 | 2 }
+
+const WHITE = new THREE.Color('#f4f4f4');
+/** Corak cat kenderaan perkhidmatan (rekaan sendiri). PAINT = warna instance. */
+function liveryColor(livery: string | undefined, y: number): THREE.Color {
+  switch (livery) {
+    case 'taxi': return y > 0.5 ? WHITE : PAINT;
+    case 'polis': return y > 0.36 && y < 0.62 ? PAINT : WHITE;
+    case 'ambulans': return y > 0.55 && y < 0.72 ? new THREE.Color('#d32f2f') : PAINT;
+    case 'bomba': return y > 0.52 && y < 0.62 ? WHITE : PAINT;
+    case 'kastam': return y > 0.48 && y < 0.6 ? WHITE : PAINT;
+    default: return PAINT;
+  }
 }
 
 export const BODY_BOTTOM = 0.05;
@@ -137,13 +154,13 @@ function buildCar(s: VehicleSpec): VehicleGeo {
   sh.closePath();
 
   const taxi = s.livery === 'taxi';
-  const lower = colorize(extrudeSide(sh, W, 0.08), (y) => (taxi && y > 0.5 ? new THREE.Color('#f4f4f4') : PAINT));
+  const lower = colorize(extrudeSide(sh, W, 0.08), (y) => liveryColor(s.livery, y));
   // --- tingkap (kabin kaca) + bumbung ---
   const glass = colorize(extrudeSide(poly(p.cabin), W * 0.84, 0.05, 4), new THREE.Color(1, 1, 1));
   const [c0, c1, c2] = p.cabin;
   const roof = colorize(
     extrudeSide(poly([[c1[0] - 0.02, c1[1] - 0.02], [c2[0] + 0.02, c2[1] - 0.02], [c2[0] - 0.04, p.roofY + 0.06], [c1[0] + 0.04, p.roofY + 0.05]]), W * 0.86, 0.04, 2),
-    taxi ? new THREE.Color('#f4f4f4') : PAINT,
+    taxi || s.livery === 'polis' ? WHITE : PAINT,
   );
   // tiang A/C (cat)
   const parts: THREE.BufferGeometry[] = [lower, roof];
@@ -165,6 +182,29 @@ function buildCar(s: VehicleSpec): VehicleGeo {
   parts.push(at(colorize(new THREE.BoxGeometry(0.02, 0.11, 0.5), new THREE.Color('#f2f2e8')), -h - 0.1, 0.36, 0));
   if (taxi) {
     parts.push(at(colorize(new THREE.BoxGeometry(0.5, 0.16, 0.22), new THREE.Color('#ffd23f')), (c1[0] + c2[0]) / 2, p.roofY + 0.16, 0));
+  }
+  const beacons: Beacon[] = [];
+  const roofMid = (c1[0] + c2[0]) / 2;
+  const bar = (x: number, len: number) => parts.push(at(colorize(new THREE.BoxGeometry(0.28, 0.08, len), TRIM), x, p.roofY + 0.09, 0));
+  if (s.livery === 'polis') {
+    bar(roofMid, W * 0.7);
+    beacons.push({ p: new THREE.Vector3(roofMid, p.roofY + 0.17, -W * 0.2), c: 0 }, { p: new THREE.Vector3(roofMid, p.roofY + 0.17, W * 0.2), c: 1 });
+  } else if (s.livery === 'kastam') {
+    bar(roofMid, W * 0.6);
+    beacons.push({ p: new THREE.Vector3(roofMid, p.roofY + 0.17, -W * 0.18), c: 1 }, { p: new THREE.Vector3(roofMid, p.roofY + 0.17, W * 0.18), c: 2 });
+  } else if (s.livery === 'ambulans' || s.livery === 'bomba') {
+    const xf2 = c2[0] - 0.15, xr2 = c1[0] + 0.15;
+    for (const zz of [-1, 1]) {
+      beacons.push({ p: new THREE.Vector3(xf2, p.roofY + 0.12, zz * W * 0.36), c: s.livery === 'bomba' ? 0 : zz < 0 ? 0 : 1 });
+      beacons.push({ p: new THREE.Vector3(xr2, p.roofY + 0.12, zz * W * 0.36), c: 2 });
+    }
+    if (s.livery === 'bomba') {
+      // tangga di atas bumbung
+      for (const zz of [-0.32, 0.32]) parts.push(at(colorize(new THREE.BoxGeometry(L * 0.62, 0.06, 0.06), CHROME), -0.3, p.roofY + 0.16, zz));
+      for (let k = 0; k < 9; k++) parts.push(at(colorize(new THREE.BoxGeometry(0.04, 0.04, 0.64), CHROME), -0.3 - L * 0.31 + (k / 8) * L * 0.62, p.roofY + 0.16, 0));
+      // gulungan hos di sisi
+      for (const zz of [-1, 1]) parts.push(at(colorize(new THREE.BoxGeometry(L * 0.45, 0.32, 0.05), new THREE.Color('#8f1d1d')), -0.6, 0.75, zz * (W / 2 + 0.01)));
+    }
   }
   if (s.body === 'pickup') {
     // lubang bak belakang (gelap)
@@ -189,6 +229,7 @@ function buildCar(s: VehicleSpec): VehicleGeo {
     // pandu kanan (Malaysia): pemandu di sebelah kanan = +z tempatan
     seat: new THREE.Vector3(0.15, p.belt - 0.45, W * 0.22),
     door: new THREE.Vector3(0.1, 0, W / 2 + 0.85),
+    beacons,
   };
 }
 
@@ -216,7 +257,9 @@ function buildMoto(s: VehicleSpec): VehicleGeo {
     colorize(at(new THREE.SphereGeometry(0.08, 10, 8), s.wheelbase / 2 - 0.16, wy + 0.7, 0), new THREE.Color(1, 0.95, 0.82)),
     colorize(at(new THREE.BoxGeometry(0.05, 0.06, 0.14), -0.72, wy + 0.5, 0), new THREE.Color(1, 0.08, 0.05)),
   ].map((g) => (g.index ? g.toNonIndexed() : g)), false)!;
-  return { body, glass, lights, seat: new THREE.Vector3(-0.2, wy + 0.66, 0), door: new THREE.Vector3(0, 0, -0.9) };
+  const beacons: Beacon[] = s.livery === 'keselamatan' ? [{ p: new THREE.Vector3(-0.68, wy + 0.95, 0), c: 2 }] : [];
+  if (beacons.length) body.copy(mergeGeometries([body, colorize(at(new THREE.CylinderGeometry(0.012, 0.012, 0.4, 6), -0.68, wy + 0.72, 0), CHROME)].map((g) => (g.index ? g.toNonIndexed() : g)), false)!);
+  return { body, glass, lights, seat: new THREE.Vector3(-0.2, wy + 0.66, 0), door: new THREE.Vector3(0, 0, -0.9), beacons };
 }
 
 function buildBoat(s: VehicleSpec): VehicleGeo {
@@ -261,7 +304,8 @@ function buildBoat(s: VehicleSpec): VehicleGeo {
     colorize(at(new THREE.SphereGeometry(0.06, 8, 6), -h + 0.1, 1.0, 0), new THREE.Color(1, 0.08, 0.05)),
   ].map((g) => (g.index ? g.toNonIndexed() : g)), false)!;
   // naik bot dari buritan (jeti di belakang bot)
-  return { body, glass, lights, seat: new THREE.Vector3(-0.28, 1.0, 0.45), door: new THREE.Vector3(-(h + 0.7), 0, 0) };
+  const beacons: Beacon[] = s.livery === 'pantai' ? [{ p: new THREE.Vector3(0.62, 1.95, -0.3), c: 1 }, { p: new THREE.Vector3(0.62, 1.95, 0.3), c: 1 }] : [];
+  return { body, glass, lights, seat: new THREE.Vector3(-0.28, 1.0, 0.45), door: new THREE.Vector3(-(h + 0.7), 0, 0), beacons };
 }
 
 export function buildVehicleGeo(s: VehicleSpec): VehicleGeo {
