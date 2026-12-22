@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dunia Bebas</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="hud-top">
+      <div id="hud-clock">18:40</div>
+      <div id="hud-money">RM 250</div>
+    </div>
+    <div id="hud-location"><span id="loc-name">Persiaran Pantai</span><small>Seri Bayu, Malaysia</small></div>
+    <div id="hud-bars">
+      <div class="bar"><i id="bar-health"></i></div>
+      <div class="bar stamina"><i id="bar-stamina"></i></div>
+    </div>
+    <div id="hud-hint">WASD gerak · Tetikus kamera · Shift lari · Space lompat · Ctrl jalan · F3 FPS · Esc menu</div>
+  </div>
+
+  <div id="fps" class="hidden"></div>
+
+  <!-- Skrin mula / jeda -->
+  <div id="overlay">
+    <div class="panel">
+      <h1>DUNIA <span>BEBAS</span></h1>
+      <p class="tag">Seri Bayu, Malaysia · FASA 1</p>
+      <div id="loading">Memuatkan bandar…</div>
+      <div id="menu" class="hidden">
+        <button id="btn-play" class="primary">MAIN</button>
+        <div class="settings">
+          <label>Preset grafik
+            <select id="sel-preset"></select>
+          </label>
+          <label>Had FPS
+            <select id="sel-cap">
+              <option value="0">Ikut skrin</option>
+              <option value="30">30</option>
+              <option value="60">60</option>
+              <option value="120">120</option>
+              <option value="144">144</option>
+            </select>
+          </label>
+          <label class="row"><input type="checkbox" id="chk-dynres" checked /> Resolusi dinamik</label>
+          <label class="row"><input type="checkbox" id="chk-fps" /> Papar FPS (F3)</label>
+          <label>Kepekaan tetikus
+            <input type="range" id="rng-sens" min="0.5" max="2.5" step="0.1" value="1" />
+          </label>
+        </div>
+        <p id="gpu-info" class="small"></p>
+        <p id="gpu-tip" class="tip hidden"></p>
+        <p id="reload-note" class="tip hidden">Kepadatan pokok &amp; bangunan jauh akan ikut preset baru selepas muat semula. <button id="btn-reload">Muat semula</button></p>
+        <p class="small">Klik MAIN untuk kunci tetikus. Tekan Esc untuk kembali ke menu ini.</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
