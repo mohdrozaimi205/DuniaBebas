@@ -65,12 +65,14 @@ Setiap frame ~47 draw call. Segi tiga: ~134 ribu (Rendah) hingga ~240 ribu (Ting
 - Saiz JS ~5 MB (1.8 MB gzip), kebanyakannya Rapier WASM. Boleh dipecahkan kemudian.
 - Waktu dan matahari tetap pada 18:40. Waktu siang/malam sebenar akan dibuat dalam FASA 3.
 - Kepadatan pokok, bangunan jauh dan butiran laut hanya berubah selepas muat semula (ada butang dalam menu).
-- Git 2.56 dipasang dan commit tempatan dibuat. Repo GitHub dan GitHub Pages belum disediakan.
+- Repo: https://github.com/mohdrozaimi205/DuniaBebas (awam)
+- Main di: https://mohdrozaimi205.github.io/DuniaBebas/
+- Terbit automatik: `.github/workflows/deploy.yml`. Setiap push ke `main` akan jalankan ujian, build dan terbit ke Pages.
+- Git dan GitHub CLI dipasang di Laptop L. Repo guna `core.longpaths=true` sebab laluan folder panjang.
 
 ## Seterusnya
-1. Buat repo `DuniaBebas` di GitHub (akaun mohdrozaimi205), push, terbitkan ke GitHub Pages.
-2. Abang Mie uji di Laptop L (Chrome, GPU NVIDIA) dan Laptop D, kemudian laporkan FPS (F3).
-3. FASA 2: kenderaan (kereta, motosikal, bot), curi, pandu, trafik asas.
+1. Abang Mie uji di Laptop L (Chrome, GPU NVIDIA) dan Laptop D, kemudian laporkan FPS (F3).
+2. FASA 2: kenderaan (kereta, motosikal, bot), curi, pandu, trafik asas.
 
 ## Cara jalankan
 ```
