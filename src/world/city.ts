@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildingBox, painted, GeoBatch, placeMatrix, roundedPrism } from './geom';
 import { makeFacade, makeSignAtlas, makeGroundTex, type FacadeStyle, type FacadeTex } from './textures';
 import {
-  getBlocks, ROADS_X, ROADS_Z, ROAD_W, COAST_ROAD_Z, COAST_ROAD_W, PROMENADE, BEACH, BOUNDS, CURB_H, type Block,
+  getBlocks, ROADS_X, ROADS_Z, ROAD_W, COAST_ROAD_Z, COAST_ROAD_W, PROMENADE, BEACH, BOUNDS, CURB_H, SEABED, SEA_BOUND, JETTY, type Block,
 } from './layout';
 
 const C = (hex: string) => new THREE.Color(hex);
@@ -242,18 +242,44 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
   beach.receiveShadow = true;
   group.add(beach);
   {
-    const half = beachDepth / 2;
+    // pasir landai sehingga z=160, kemudian dasar laut menjunam ke -5m (supaya bot boleh terapung)
+    const half = (SEABED.zDrop - BEACH.z0) / 2;
     const a = Math.atan(slope);
     const cz = BEACH.z0 + half;
     const cy = 0.12 - half * slope - 0.5;
-    physics.addBox(0, cy, cz, 230, 0.5, half + 1, 0, a);
+    physics.addBox(0, cy, cz, 230, 0.5, half + 0.5, 0, a);
+    const y0 = 0.12 - (SEABED.zDrop - BEACH.z0) * slope;
+    const s2 = (y0 - SEABED.y) / (SEABED.zFlat - SEABED.zDrop);
+    const half2 = (SEABED.zFlat - SEABED.zDrop) / 2;
+    physics.addBox(0, (y0 + SEABED.y) / 2 - 0.5, SEABED.zDrop + half2, 230, 0.5, half2 + 1, 0, Math.atan(s2));
+    physics.addBox(0, SEABED.y - 0.5, (SEABED.zFlat + SEA_BOUND) / 2, 230, 0.5, (SEA_BOUND - SEABED.zFlat) / 2 + 1);
   }
 
-  // dinding sempadan (halimunan)
-  physics.addBox(BOUNDS.x0, 15, 0, 0.5, 30, 400);
-  physics.addBox(BOUNDS.x1, 15, 0, 0.5, 30, 400);
+  // ---------- Jeti kayu (untuk naik bot) ----------
+  {
+    const z0 = BEACH.z0 + 0.5, z1 = JETTY.z1, w = JETTY.w;
+    const len = z1 - z0;
+    paintBatch.add(painted(new THREE.BoxGeometry(w, 0.16, len), C('#8a6a4a')), placeMatrix(JETTY.x, JETTY.deck - 0.08, z0 + len / 2));
+    for (let z = z0; z < z1; z += 1.2) {
+      paintBatch.add(painted(new THREE.BoxGeometry(w + 0.04, 0.02, 0.06), C('#5e4631')), placeMatrix(JETTY.x, JETTY.deck + 0.005, z));
+    }
+    for (let z = z0 + 2; z <= z1; z += 6) {
+      for (const sx of [-1, 1]) {
+        paintBatch.add(painted(new THREE.CylinderGeometry(0.12, 0.12, 6, 8), C('#4b3a2a')), placeMatrix(JETTY.x + sx * (w / 2 - 0.1), JETTY.deck - 3, z));
+        paintBatch.add(painted(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), C('#4b3a2a')), placeMatrix(JETTY.x + sx * (w / 2 - 0.1), JETTY.deck + 0.45, z));
+      }
+    }
+    paintBatch.add(painted(new THREE.BoxGeometry(0.08, 0.08, len - 2), C('#5e4631')), placeMatrix(JETTY.x - w / 2 + 0.1, JETTY.deck + 0.85, z0 + len / 2 + 1));
+    physics.addBox(JETTY.x, JETTY.deck - 0.15, z0 + len / 2, w / 2, 0.15, len / 2);
+    // pagar sebelah barat sahaja (sebelah timur terbuka untuk naik bot)
+    physics.addBox(JETTY.x - w / 2 + 0.1, JETTY.deck + 0.5, z0 + len / 2 + 1, 0.05, 0.5, len / 2 - 1);
+  }
+
+  // dinding sempadan (halimunan). Laut dibuka sehingga SEA_BOUND untuk bot.
+  physics.addBox(BOUNDS.x0, 15, (BOUNDS.z0 + SEA_BOUND) / 2, 0.5, 30, (SEA_BOUND - BOUNDS.z0) / 2);
+  physics.addBox(BOUNDS.x1, 15, (BOUNDS.z0 + SEA_BOUND) / 2, 0.5, 30, (SEA_BOUND - BOUNDS.z0) / 2);
   physics.addBox(0, 15, BOUNDS.z0, 400, 30, 0.5);
-  physics.addBox(0, 15, BOUNDS.z1, 400, 30, 0.5);
+  physics.addBox(0, 15, SEA_BOUND, 400, 30, 0.5);
 
   // ---------- Garisan jalan & lintasan pejalan kaki ----------
   const marks: { x: number; z: number; w: number; d: number; yellow: boolean }[] = [];

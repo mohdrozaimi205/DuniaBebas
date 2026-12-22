@@ -12,6 +12,10 @@
 ## Aset
 FASA 1 tidak menggunakan fail aset luar. Semua tekstur (fasad bangunan, papan tanda, jalan, pasir, rumput), model (bangunan, watak, pokok kelapa, masjid, menara) dan shader laut dijana dengan kod dalam projek ini.
 
+FASA 2 juga tidak menggunakan fail aset luar:
+- Model kenderaan (Sedan Bayu, Hatch Comel, SUV Rimba, Teksi Seri, Pikap Kerja, Van Niaga, Motosikal Kapcai, Bot Laju) dijana dengan kod. Nama dan rupa adalah rekaan asli dan tiada jenama kereta sebenar.
+- Semua bunyi (enjin, hon, penggera, kaca pecah, pintu, hentaman) dijana terus dengan Web Audio API. Tiada fail audio.
+
 Semua nama tempat, kedai, bendera dan mercu tanda ialah rekaan asli.
 
 Aset CC0 yang ditambah kemudian (Kenney, Quaternius, Poly Haven, ambientCG) akan direkodkan di sini berserta pautan dan lesen.

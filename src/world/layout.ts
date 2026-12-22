@@ -11,6 +11,14 @@ export const PROMENADE = { z0: 108, z1: 118 };
 export const BEACH = { z0: 118, z1: 175 };
 export const BOUNDS = { x0: -200, x1: 200, z0: -200, z1: 172 };
 export const CURB_H = 0.15;
+/** Dasar laut: pasir landai sehingga zDrop, menjunam ke y sehingga zFlat */
+export const SEABED = { zDrop: 160, zFlat: 200, y: -5 };
+/** Had laut untuk bot */
+export const SEA_BOUND = 620;
+/** Pemain berjalan kaki tak boleh melepasi garis ini di dalam air (belum ada renang) */
+export const WADE_LIMIT_Z = 162;
+/** Jeti kayu dari pantai ke laut, sejajar bukaan pagar persiaran di x=0 */
+export const JETTY = { x: 0, w: 3, z1: 205, deck: 0.5 };
 
 export type BlockKind = 'hotel' | 'shophouse' | 'dataran' | 'condo' | 'office' | 'mosque' | 'towers';
 

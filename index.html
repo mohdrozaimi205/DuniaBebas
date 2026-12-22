@@ -20,7 +20,14 @@
       <div class="bar"><i id="bar-health"></i></div>
       <div class="bar stamina"><i id="bar-stamina"></i></div>
     </div>
-    <div id="hud-hint">WASD gerak · Tetikus kamera · Shift lari · Space lompat · Ctrl jalan · F3 FPS · Esc menu</div>
+    <div id="hud-hint">WASD gerak · Tetikus kamera · Shift lari · Space lompat · F curi/naik kenderaan · F3 FPS · Esc menu</div>
+    <div id="veh-hud" class="hidden">
+      <div id="veh-speed">0</div><div id="veh-unit">km/j</div>
+      <div id="veh-name">Sedan</div>
+      <div class="bar veh"><i id="bar-veh"></i></div>
+    </div>
+    <div id="prompt" class="hidden"></div>
+    <div id="subtitle" class="hidden"></div>
   </div>
 
   <div id="fps" class="hidden"></div>
@@ -29,7 +36,7 @@
   <div id="overlay">
     <div class="panel">
       <h1>DUNIA <span>BEBAS</span></h1>
-      <p class="tag">Seri Bayu, Malaysia · FASA 1</p>
+      <p class="tag">Seri Bayu, Malaysia · FASA 2</p>
       <div id="loading">Memuatkan bandar…</div>
       <div id="menu" class="hidden">
         <button id="btn-play" class="primary">MAIN</button>
@@ -54,7 +61,7 @@
         </div>
         <p id="gpu-info" class="small"></p>
         <p id="gpu-tip" class="tip hidden"></p>
-        <p id="reload-note" class="tip hidden">Kepadatan pokok &amp; bangunan jauh akan ikut preset baru selepas muat semula. <button id="btn-reload">Muat semula</button></p>
+        <p id="reload-note" class="tip hidden">Kepadatan pokok, bangunan jauh &amp; jumlah trafik akan ikut preset baru selepas muat semula. <button id="btn-reload">Muat semula</button></p>
         <p class="small">Klik MAIN untuk kunci tetikus. Tekan Esc untuk kembali ke menu ini.</p>
       </div>
     </div>

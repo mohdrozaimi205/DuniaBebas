@@ -1,0 +1,50 @@
+{
+  "sedan": {
+    "label": "Sedan Bayu", "kind": "car", "body": "sedan",
+    "length": 4.5, "width": 1.8, "mass": 1300, "engine": 4200, "maxSpeed": 52, "brake": 28, "steer": 0.55,
+    "wheelRadius": 0.33, "wheelbase": 2.7, "track": 1.56, "seatHeight": 0.55,
+    "colors": ["#b3261e", "#e8e8e8", "#1f2a36", "#7d858c", "#1f5fa8", "#121212", "#c9a227", "#2f6d4a"]
+  },
+  "hatch": {
+    "label": "Hatch Comel", "kind": "car", "body": "hatch",
+    "length": 3.8, "width": 1.68, "mass": 1000, "engine": 3400, "maxSpeed": 46, "brake": 24, "steer": 0.6,
+    "wheelRadius": 0.3, "wheelbase": 2.4, "track": 1.46, "seatHeight": 0.5,
+    "colors": ["#f2c230", "#e8e8e8", "#d9534f", "#5bc0de", "#9b59b6", "#2ecc71", "#34495e"]
+  },
+  "suv": {
+    "label": "SUV Rimba", "kind": "car", "body": "suv",
+    "length": 4.7, "width": 1.92, "mass": 1900, "engine": 5600, "maxSpeed": 48, "brake": 34, "steer": 0.5,
+    "wheelRadius": 0.38, "wheelbase": 2.8, "track": 1.64, "seatHeight": 0.75,
+    "colors": ["#1b1b1b", "#f0f0f0", "#4a5a3a", "#6b4a2e", "#8c8c8c", "#123b5c"]
+  },
+  "taxi": {
+    "label": "Teksi Seri", "kind": "car", "body": "sedan", "livery": "taxi",
+    "length": 4.5, "width": 1.8, "mass": 1300, "engine": 4000, "maxSpeed": 48, "brake": 28, "steer": 0.55,
+    "wheelRadius": 0.33, "wheelbase": 2.7, "track": 1.56, "seatHeight": 0.55,
+    "colors": ["#c8102e"]
+  },
+  "pickup": {
+    "label": "Pikap Kerja", "kind": "car", "body": "pickup",
+    "length": 5.2, "width": 1.86, "mass": 1800, "engine": 5200, "maxSpeed": 44, "brake": 32, "steer": 0.48,
+    "wheelRadius": 0.38, "wheelbase": 3.1, "track": 1.6, "seatHeight": 0.75,
+    "colors": ["#e8e8e8", "#3a3a3a", "#9e2a2b", "#2a4d69", "#b8860b"]
+  },
+  "van": {
+    "label": "Van Niaga", "kind": "car", "body": "van",
+    "length": 4.8, "width": 1.9, "mass": 2000, "engine": 4800, "maxSpeed": 40, "brake": 34, "steer": 0.5,
+    "wheelRadius": 0.34, "wheelbase": 2.9, "track": 1.64, "seatHeight": 0.8,
+    "colors": ["#f4f4f4", "#d7d2c4", "#2f4f6f"]
+  },
+  "kapcai": {
+    "label": "Motosikal Kapcai", "kind": "moto", "body": "moto",
+    "length": 1.9, "width": 0.7, "mass": 160, "engine": 900, "maxSpeed": 34, "brake": 6, "steer": 0.5,
+    "wheelRadius": 0.3, "wheelbase": 1.25, "track": 0.32, "seatHeight": 0.75,
+    "colors": ["#c0392b", "#2c3e50", "#1e6fd9", "#e8e8e8", "#27ae60", "#111111"]
+  },
+  "botLaju": {
+    "label": "Bot Laju", "kind": "boat", "body": "boat",
+    "length": 6.2, "width": 2.3, "mass": 1200, "engine": 9000, "maxSpeed": 22, "brake": 0, "steer": 1.0,
+    "wheelRadius": 0, "wheelbase": 0, "track": 0, "seatHeight": 0.6,
+    "colors": ["#f5f5f5", "#d63031", "#0984e3", "#fdcb6e"]
+  }
+}

@@ -216,4 +216,33 @@ export class HumanAnimator {
       r.hips.position.y = HIP_Y + br;
     }
   }
+
+  /** Pose khas: duduk memandu, tunggang motosikal, atau pecah tingkap. */
+  pose(dt: number, kind: 'sit' | 'ride' | 'smash'): void {
+    const r = this.rig;
+    this.phase += dt;
+    const a = Math.min(1, dt * 12);
+    const to = (b: THREE.Bone, axis: 'x' | 'y' | 'z', v: number) => {
+      b.rotation[axis] += (v - b.rotation[axis]) * a;
+    };
+    if (kind === 'smash') {
+      const hit = Math.max(0, Math.sin(this.phase * 9));
+      to(r.armR, 'x', -1.2 - hit * 0.5); to(r.foreR, 'x', -1.4 + hit * 1.2);
+      to(r.armL, 'x', -0.3); to(r.foreL, 'x', -0.9);
+      to(r.legL, 'x', -0.2); to(r.legR, 'x', 0.2);
+      to(r.shinL, 'x', 0.15); to(r.shinR, 'x', 0.15);
+      to(r.spine, 'y', -0.35); to(r.spine, 'x', 0.15);
+      r.hips.position.y = HIP_Y - 0.03;
+      return;
+    }
+    const ride = kind === 'ride';
+    to(r.legL, 'x', ride ? -1.2 : -1.45); to(r.legR, 'x', ride ? -1.2 : -1.45);
+    to(r.legL, 'z', ride ? 0.25 : 0.06); to(r.legR, 'z', ride ? -0.25 : -0.06);
+    to(r.shinL, 'x', ride ? 1.6 : 1.35); to(r.shinR, 'x', ride ? 1.6 : 1.35);
+    to(r.armL, 'x', ride ? -1.05 : -0.85); to(r.armR, 'x', ride ? -1.05 : -0.85);
+    to(r.armL, 'z', ride ? -0.25 : -0.15); to(r.armR, 'z', ride ? 0.25 : 0.15);
+    to(r.foreL, 'x', -0.45); to(r.foreR, 'x', -0.45);
+    to(r.spine, 'x', ride ? 0.28 : 0.02); to(r.spine, 'y', 0); to(r.hips, 'y', 0); to(r.head, 'x', ride ? -0.2 : 0);
+    r.hips.position.y = HIP_Y;
+  }
 }

@@ -2,11 +2,16 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../core/physics';
 import type { Input } from '../core/input';
-import { buildHumanoid, HumanAnimator, DEFAULT_LOOK, type Look } from '../characters/humanoid';
+import { buildHumanoid, HumanAnimator, DEFAULT_LOOK, HIP_Y, type Look } from '../characters/humanoid';
+import { WADE_LIMIT_Z, BEACH } from '../world/layout';
+import { SEA_LEVEL } from '../world/water';
 
 const HALF_H = 0.55;
 const RADIUS = 0.35;
-const CENTER_Y = HALF_H + RADIUS; // 0.9: pusat kapsul dari tapak kaki
+export const CENTER_Y = HALF_H + RADIUS; // 0.9: pusat kapsul dari tapak kaki
+const _up = new THREE.Vector3();
+/** model manusia menghadap +z; kenderaan menghadap +x */
+const SEAT_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
 
 export const SPEED = { walk: 1.8, jog: 4.4, sprint: 7.6 };
 const GRAVITY = -22;
@@ -31,6 +36,7 @@ export class Player {
   stamina = 100;
   money = 250;
   private exhausted = false;
+  seated = false;
   private animator: HumanAnimator;
   private blob: THREE.Mesh;
 
@@ -122,6 +128,12 @@ export class Player {
     }
 
     const desired = { x: this.velH.x * dt, y: this.velY * dt, z: this.velH.y * dt };
+    // belum boleh berenang: berhenti di gigi air dalam (kecuali di atas jeti)
+    const pt = this.body.translation();
+    if (pt.y - CENTER_Y < 0.2 && pt.z + desired.z > WADE_LIMIT_Z && desired.z > 0) {
+      desired.z = 0;
+      this.velH.y = 0;
+    }
     this.controller.computeColliderMovement(this.collider, desired);
     const m = this.controller.computedMovement();
     const t = this.body.translation();
@@ -140,6 +152,58 @@ export class Player {
     this.curr.set(t.x, t.y, t.z);
     // jatuh keluar dunia - pulang ke tempat selamat
     if (t.y < -30) this.teleport(new THREE.Vector3(-40, 1, 112));
+    // tenggelam (cth keluar dari kereta dalam laut): bawa ke pantai
+    else if (t.y - CENTER_Y < SEA_LEVEL - 0.9 && t.z > BEACH.z0) {
+      this.teleport(new THREE.Vector3(THREE.MathUtils.clamp(t.x, -190, 190), 0.1, 138));
+      this.onRescued?.();
+    }
+  }
+
+  onRescued: (() => void) | null = null;
+
+  /** Masuk/keluar kenderaan: matikan pelanggar kapsul semasa duduk. */
+  setSeated(on: boolean): void {
+    this.seated = on;
+    this.collider.setEnabled(!on);
+    this.velH.set(0, 0);
+    this.velY = 0;
+    this.speed = 0;
+    if (!on) this.model.quaternion.identity();
+  }
+
+  /** Letak model di tempat duduk kenderaan (hips pada seat). Kereta: model disorok (cermin gelap). */
+  renderSeated(dt: number, seat: THREE.Vector3, quat: THREE.Quaternion, pose: 'sit' | 'ride', visible: boolean): void {
+    this.model.visible = visible;
+    this.model.quaternion.copy(quat).multiply(SEAT_TURN);
+    _up.set(0, 1, 0).applyQuaternion(quat);
+    this.model.position.copy(seat).addScaledVector(_up, -HIP_Y);
+    this.renderPos.copy(seat);
+    this.blob.visible = false;
+    this.animator.pose(dt, pose);
+  }
+
+  /** Pose berdiri khas (cth pecah tingkap) di kedudukan semasa. */
+  renderPose(dt: number, pose: 'smash', facing: number): void {
+    this.facing = facing;
+    this.render(1, 0);
+    this.animator.pose(dt, pose);
+  }
+
+  /** Bergerak (tanpa fizik) ke pintu kenderaan semasa animasi masuk. */
+  slideTo(feet: THREE.Vector3, k: number, facing: number): void {
+    const t = this.body.translation();
+    const x = t.x + (feet.x - t.x) * k, z = t.z + (feet.z - t.z) * k;
+    const y = t.y + (feet.y + CENTER_Y - t.y) * k;
+    this.body.setTranslation({ x, y, z }, true);
+    this.prev.copy(this.curr);
+    this.curr.set(x, y, z);
+    let d = facing - this.facing;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.facing += d * Math.min(1, k * 2);
+  }
+
+  get feetY(): number {
+    return this.curr.y - CENTER_Y;
   }
 
   teleport(p: THREE.Vector3): void {
@@ -152,9 +216,11 @@ export class Player {
 
   /** Interpolasi antara 2 langkah fizik untuk gerakan licin di skrin 120Hz+. */
   render(alpha: number, dt: number): void {
+    this.model.visible = true;
+    this.blob.visible = true;
     this.renderPos.lerpVectors(this.prev, this.curr, alpha);
     this.model.position.set(this.renderPos.x, this.renderPos.y - CENTER_Y, this.renderPos.z);
-    this.model.rotation.y = this.facing;
+    this.model.quaternion.setFromAxisAngle(_up.set(0, 1, 0), this.facing);
     this.blob.position.set(this.renderPos.x, this.renderPos.y - CENTER_Y + 0.02, this.renderPos.z);
     this.animator.update(dt, this.speed, SPEED.sprint, this.grounded);
   }

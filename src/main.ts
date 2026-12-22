@@ -12,6 +12,9 @@ import { buildCity } from './world/city';
 import { zoneName } from './world/layout';
 import { Player } from './player/player';
 import { ThirdPersonCamera } from './player/camera';
+import { VehicleSystem } from './vehicles/system';
+import { Sfx } from './audio/sfx';
+import { EventBus } from './core/events';
 
 // ---------- Tetapan tersimpan ----------
 interface Settings { preset?: PresetId; cap: number; dynres: boolean; showFps: boolean; sens: number }
@@ -59,6 +62,10 @@ async function boot(): Promise<void> {
   const cam = new ThirdPersonCamera(camera, physics);
   cam.sensitivity = 0.0022 * settings.sens;
   const input = new Input(canvas);
+  const sfx = new Sfx();
+  const events = new EventBus();
+  const vehicles = new VehicleSystem(physics, scene, preset, player, sfx, events);
+  player.onRescued = () => events.emit('subtitle', { text: 'Anda dibawa ke pantai (berenang belum ada).', seconds: 3 });
   const dyn = new DynamicResolution(preset.minScale);
   dyn.enabled = settings.dynres;
 
@@ -76,7 +83,8 @@ async function boot(): Promise<void> {
   }
   applyPreset(preset);
   sky.updateEnvironment(gr.renderer);
-  cam.update(0, input, player.renderPos, player.collider, false);
+  cam.update(0, input, player.renderPos, { excludeCollider: player.collider });
+  vehicles.render(1, 0);
   gr.renderer.compile(scene, camera);
 
   // ---------- Menu ----------
@@ -146,11 +154,14 @@ async function boot(): Promise<void> {
   const hud = $('hud');
   const setPlaying = (on: boolean) => {
     playing = on;
+    if (on) sfx.resume();
+    sfx.setMuted(!on);
     overlay.classList.toggle('hidden', on);
     hud.classList.toggle('hidden', !on);
     $<HTMLButtonElement>('btn-play').textContent = 'SAMBUNG';
   };
   $('btn-play').onclick = () => {
+    sfx.resume();
     input.lock();
     // Jika pointer lock tak dibenarkan, main dengan seret tetikus
     setTimeout(() => {
@@ -181,6 +192,14 @@ async function boot(): Promise<void> {
   let frames = 0, fpsTimer = 0, fps = 0, frameMsAvg = 0;
   let hudTimer = 0;
   const healthBar = $('bar-health'), staminaBar = $('bar-stamina'), locEl = $('loc-name'), moneyEl = $('hud-money');
+  const vehHud = $('veh-hud'), vehSpeed = $('veh-speed'), vehName = $('veh-name'), vehBar = $('bar-veh'), promptEl = $('prompt');
+  const subEl = $('subtitle');
+  let subTimer = 0;
+  events.on('subtitle', (e) => {
+    subEl.textContent = e.text;
+    subEl.classList.remove('hidden');
+    subTimer = (e.seconds ?? 3) * 1000;
+  });
   $('hud-clock').textContent = SCENE_CLOCK;
 
   const frame = (now: number) => {
@@ -202,15 +221,26 @@ async function boot(): Promise<void> {
     if (playing) {
       const { steps, alpha } = loop.advance(dt);
       for (let i = 0; i < steps; i++) {
-        player.fixedUpdate(loop.step, input, cam.yaw);
+        if (vehicles.state === 'foot') player.fixedUpdate(loop.step, input, cam.yaw);
+        vehicles.fixedUpdate(loop.step, input);
         physics.step();
-        player.postPhysics();
+        if (vehicles.state === 'foot') player.postPhysics();
+        vehicles.postPhysics();
       }
-      player.render(alpha, dt);
+      vehicles.update(dt, input, true);
+      vehicles.render(alpha, dt);
+      if (vehicles.state === 'foot') player.render(alpha, dt);
     } else {
-      player.render(1, dt);
+      vehicles.update(dt, input, false);
+      vehicles.render(1, dt);
+      if (vehicles.state === 'foot') player.render(1, dt);
     }
-    cam.update(dt, input, player.renderPos, player.collider, player.sprinting && player.speed > 5);
+    const vc = vehicles.cameraFor();
+    if (vc) {
+      cam.update(dt, input, vc.target, { excludeBody: vehicles.current!.body, distance: vc.distance, height: vc.height, followYaw: vc.yaw, speed: vc.speed });
+    } else {
+      cam.update(dt, input, player.renderPos, { excludeCollider: player.collider, sprinting: player.sprinting && player.speed > 5 });
+    }
     input.endFrame();
 
     sky.follow(player.renderPos, preset.shadowRange);
@@ -233,9 +263,22 @@ async function boot(): Promise<void> {
     // Frame > 100ms biasanya browser yang menghadkan tab (tersembunyi), bukan GPU lemah: abaikan
     if (dtMs < 100 && !document.hidden && dyn.update(dtMs, 1000 / targetHz)) gr.setScale(dyn.scale, camera);
 
+    if (subTimer > 0) {
+      subTimer -= dtMs;
+      if (subTimer <= 0) subEl.classList.add('hidden');
+    }
     hudTimer += dtMs;
-    if (hudTimer > 120) {
+    if (hudTimer > 80) {
       hudTimer = 0;
+      const vh = vehicles.hud();
+      vehHud.classList.toggle('hidden', !vh.driving);
+      if (vh.driving) {
+        vehSpeed.textContent = String(vh.kmh);
+        vehName.textContent = vh.name + (vh.lights ? ' · lampu' : '');
+        vehBar.style.width = `${vh.health}%`;
+      }
+      promptEl.classList.toggle('hidden', !vh.prompt);
+      promptEl.textContent = vh.prompt;
       healthBar.style.width = `${player.health}%`;
       staminaBar.style.width = `${player.stamina}%`;
       locEl.textContent = zoneName(player.renderPos.x, player.renderPos.z);
@@ -266,6 +309,9 @@ async function boot(): Promise<void> {
     gpu: gr.gpuName,
     city: city.stats,
     player,
+    vehicles,
+    events,
+    input,
     cam,
     scene,
     physics,

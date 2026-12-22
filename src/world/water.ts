@@ -1,5 +1,17 @@
 import * as THREE from 'three';
 
+export const SEA_LEVEL = -0.35;
+
+/** Ketinggian permukaan laut di (x,z) pada masa t - formula sama dengan shader (untuk bot & berenang). */
+export function waterHeight(x: number, z: number, t: number): number {
+  const s = Math.min(1, Math.max(0, (z - 150) / 80));
+  const shore = s * s * (3 - 2 * s) * 0.8 + 0.2;
+  const a1 = x * 0.07 + t * 1.1;
+  const a2 = z * 0.1 + x * 0.03 - t * 1.3;
+  const a3 = (x + z) * 0.19 + t * 1.9;
+  return SEA_LEVEL + (Math.sin(a1) * 0.22 + Math.sin(a2) * 0.18 + Math.sin(a3) * 0.07) * shore;
+}
+
 /** Laut beralun ringan: ombak di vertex shader, pantulan langit (fresnel) + kilauan matahari. */
 export function createWater(segments: number, sunDir: THREE.Vector3, horizon: THREE.Color, zenith: THREE.Color): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(3000, 1400, segments, Math.round(segments / 2));
