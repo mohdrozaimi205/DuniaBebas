@@ -155,6 +155,127 @@ export class Sfx {
     src.stop(t + dur + 0.05);
   }
 
+  // ---------------- Bunyi suasana (FASA 3) ----------------
+  private amb: Record<string, GainNode> | null = null;
+  private brownBuf: AudioBuffer | null = null;
+  private birdTimer = 0;
+
+  private loopNoise(buf: AudioBuffer, type: BiquadFilterType, freq: number, q = 0.7): GainNode {
+    const c = this.ctx!;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = c.createGain(); g.gain.value = 0;
+    src.connect(f).connect(g).connect(this.master);
+    src.start(0, Math.random() * 2);
+    return g;
+  }
+
+  private initAmbience(): void {
+    const c = this.ctx!;
+    const len = c.sampleRate * 3;
+    const white = c.createBuffer(1, len, c.sampleRate);
+    const brown = c.createBuffer(1, len, c.sampleRate);
+    const wd = white.getChannelData(0), bd = brown.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      wd[i] = w;
+      last = (last + 0.02 * w) / 1.02;
+      bd[i] = last * 3.5;
+    }
+    this.brownBuf = brown;
+    const amb: Record<string, GainNode> = {
+      city: this.loopNoise(brown, 'lowpass', 380),
+      waves: this.loopNoise(brown, 'lowpass', 900),
+      rain: this.loopNoise(white, 'bandpass', 2600, 0.4),
+      rainLow: this.loopNoise(brown, 'lowpass', 500),
+      crowd: this.loopNoise(white, 'bandpass', 700, 1.6),
+      wind: this.loopNoise(brown, 'bandpass', 420, 0.5),
+    };
+    // cengkerik: nada tinggi berdenyut
+    const osc = c.createOscillator(); osc.type = 'sine'; osc.frequency.value = 4400;
+    const am = c.createGain(); am.gain.value = 0;
+    const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 28;
+    const lfoG = c.createGain(); lfoG.gain.value = 0.5;
+    const cr = c.createGain(); cr.gain.value = 0;
+    lfo.connect(lfoG).connect(am.gain);
+    osc.connect(am).connect(cr).connect(this.master);
+    osc.start(); lfo.start();
+    amb.crickets = cr;
+    this.amb = amb;
+  }
+
+  /**
+   * Tahap bunyi suasana 0..1 (dipanggil ~10 kali sesaat).
+   * waves berdenyut perlahan seperti ombak memukul pantai.
+   */
+  setAmbience(a: { city: number; waves: number; birds: number; crickets: number; rain: number; crowd: number; wind: number }, dt: number): void {
+    const c = this.ctx;
+    if (!c) return;
+    if (!this.amb) this.initAmbience();
+    const t = c.currentTime;
+    const A = this.amb!;
+    const set = (k: string, v: number) => A[k].gain.setTargetAtTime(v, t, 0.4);
+    set('city', a.city * 0.22);
+    const swell = 0.55 + 0.45 * Math.sin(t * 0.85) * Math.sin(t * 0.31 + 1);
+    set('waves', a.waves * 0.35 * swell);
+    set('rain', a.rain * 0.16);
+    set('rainLow', a.rain * 0.2);
+    set('crowd', a.crowd * 0.05 * (0.7 + 0.3 * Math.sin(t * 1.7)));
+    set('wind', a.wind * 0.12 * (0.6 + 0.4 * Math.sin(t * 0.5)));
+    // cengkerik berhenti sekejap-sekejap
+    set('crickets', a.crickets * 0.012 * (Math.sin(t * 0.9) > -0.3 ? 1 : 0.15));
+    this.birdTimer -= dt;
+    if (a.birds > 0.05 && this.birdTimer <= 0) {
+      this.chirp(a.birds);
+      this.birdTimer = 0.4 + Math.random() * 2.5 / a.birds;
+    }
+  }
+
+  private chirp(vol: number): void {
+    const c = this.ctx!;
+    const t = c.currentTime;
+    const n = 1 + Math.floor(Math.random() * 4);
+    const base = 2600 + Math.random() * 2200;
+    const g = c.createGain();
+    g.gain.value = 0;
+    g.connect(this.master);
+    const o = c.createOscillator();
+    o.type = 'sine';
+    o.connect(g);
+    for (let i = 0; i < n; i++) {
+      const s = t + i * 0.13;
+      o.frequency.setValueAtTime(base, s);
+      o.frequency.exponentialRampToValueAtTime(base * (1.3 + Math.random() * 0.4), s + 0.07);
+      g.gain.setValueAtTime(0, s);
+      g.gain.linearRampToValueAtTime(0.025 * vol, s + 0.01);
+      g.gain.linearRampToValueAtTime(0, s + 0.09);
+    }
+    o.start(t);
+    o.stop(t + n * 0.13 + 0.1);
+  }
+
+  /** Guruh selepas kilat (bunyi sampai lewat ikut jarak). */
+  thunder(delay: number, strength: number): void {
+    const c = this.ctx;
+    if (!c || !this.brownBuf) return;
+    const t = c.currentTime + delay;
+    const src = c.createBufferSource();
+    src.buffer = this.brownBuf;
+    src.playbackRate.value = 0.5;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160 + strength * 120;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.9 * strength, t + 0.08);
+    g.gain.setValueAtTime(0.6 * strength, t + 0.5);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 4.5);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t, Math.random());
+    src.stop(t + 4.6);
+  }
+
   glass(): void {
     this.noise(0.45, 'highpass', 3000, 0.5);
     this.noise(0.15, 'bandpass', 6000, 0.3);

@@ -16,6 +16,10 @@ FASA 2 juga tidak menggunakan fail aset luar:
 - Model kenderaan (Sedan Bayu, Hatch Comel, SUV Rimba, Teksi Seri, Pikap Kerja, Van Niaga, Motosikal Kapcai, Bot Laju) dijana dengan kod. Nama dan rupa adalah rekaan asli dan tiada jenama kereta sebenar.
 - Semua bunyi (enjin, hon, penggera, kaca pecah, pintu, hentaman) dijana terus dengan Web Audio API. Tiada fail audio.
 
+FASA 3 juga tidak menggunakan fail aset luar:
+- Orang ramai, payung, langit, awan (shader noise), bulan, bintang, hujan dan peta mini dijana dengan kod.
+- Bunyi bandar (trafik, ombak, burung, cengkerik, hujan, angin, guruh) dijana terus dengan Web Audio API. Tiada fail audio.
+
 Semua nama tempat, kedai, bendera dan mercu tanda ialah rekaan asli.
 
 Aset CC0 yang ditambah kemudian (Kenney, Quaternius, Poly Haven, ambientCG) akan direkodkan di sini berserta pautan dan lesen.

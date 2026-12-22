@@ -70,6 +70,19 @@ export const ZONE_NAMES: Record<BlockKind, string> = {
   towers: 'Pusat Kewangan Seri Bayu',
 };
 
+/** Kecerunan pasir pantai (sama dengan city.ts) */
+export const BEACH_SLOPE = 0.015;
+
+let blockCache: Block[] | null = null;
+/** Ketinggian permukaan berjalan di (x,z): jalan 0, kaki lima/persiaran CURB_H, pasir menurun ke laut. */
+export function groundHeight(x: number, z: number): number {
+  if (z >= BEACH.z0) return 0.12 - (Math.min(z, SEABED.zDrop) - BEACH.z0) * BEACH_SLOPE;
+  if (z >= PROMENADE.z0) return CURB_H;
+  blockCache ??= getBlocks();
+  for (const b of blockCache) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) return CURB_H;
+  return 0;
+}
+
 /** Nama lokasi untuk HUD berdasarkan kedudukan pemain. */
 export function zoneName(x: number, z: number): string {
   if (z >= BEACH.z0) return 'Pantai Seri Bayu';

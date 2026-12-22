@@ -15,12 +15,18 @@ import { ThirdPersonCamera } from './player/camera';
 import { VehicleSystem } from './vehicles/system';
 import { Sfx } from './audio/sfx';
 import { EventBus } from './core/events';
+import { GameClock, crowdDensity, type TimeMode } from './world/clock';
+import { WeatherSim, type WeatherKind } from './world/weather';
+import { Rain } from './world/rain';
+import { LampLights } from './world/lamplights';
+import { NpcSystem } from './npc/system';
+import { Minimap, type Blip } from './ui/minimap';
 
 // ---------- Tetapan tersimpan ----------
-interface Settings { preset?: PresetId; cap: number; dynres: boolean; showFps: boolean; sens: number }
+interface Settings { preset?: PresetId; cap: number; dynres: boolean; showFps: boolean; sens: number; time: TimeMode; weather: WeatherKind | 'auto' }
 const KEY = 'duniabebas.settings.v1';
 function loadSettings(): Settings {
-  const def: Settings = { cap: 0, dynres: true, showFps: false, sens: 1 };
+  const def: Settings = { cap: 0, dynres: true, showFps: false, sens: 1, time: 'kitaran', weather: 'auto' };
   try {
     return { ...def, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
   } catch {
@@ -32,10 +38,8 @@ const saveSettings = () => localStorage.setItem(KEY, JSON.stringify(settings));
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-// Masa adegan tetap (senja) - FASA 3 akan jadikan dinamik
-const SCENE_CLOCK = '18:40';
-const SUN_ELEVATION = 7;
-const SUN_AZIMUTH = 290;
+const LAMP_LIGHTS: Record<PresetId, number> = { rendah: 0, sederhana: 4, tinggi: 6, ultra: 8 };
+const RAIN_DROPS: Record<PresetId, number> = { rendah: 1500, sederhana: 3000, tinggi: 5000, ultra: 7000 };
 
 async function boot(): Promise<void> {
   const canvas = $<HTMLCanvasElement>('game');
@@ -47,8 +51,13 @@ async function boot(): Promise<void> {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, preset.cameraFar);
 
-  const sky = new SkySystem(scene);
-  sky.setSun(SUN_ELEVATION, SUN_AZIMUTH);
+  const sky = new SkySystem(scene, preset);
+  const clock = new GameClock(17.5);
+  clock.setMode(settings.time);
+  if (settings.time !== 'kitaran') clock.hour = ({ pagi: 8.5, tengahari: 13, senja: 18.9, malam: 22.5 } as const)[settings.time];
+  const weather = new WeatherSim(Date.now() % 100000);
+  if (settings.weather !== 'auto') weather.setForced(settings.weather);
+  sky.update(clock.hour, weather.params, 0, 0);
 
   const physics = await Physics.create();
   const city = buildCity(physics, preset);
@@ -66,6 +75,19 @@ async function boot(): Promise<void> {
   const events = new EventBus();
   const vehicles = new VehicleSystem(physics, scene, preset, player, sfx, events);
   player.onRescued = () => events.emit('subtitle', { text: 'Anda dibawa ke pantai (berenang belum ada).', seconds: 3 });
+  const npcs = new NpcSystem(physics, scene, preset, city.seats, city.props, events);
+  npcs.vehicles = vehicles.vehicles;
+  vehicles.pedProbe = (o, d, m) => npcs.probe(o, d, m);
+  vehicles.onHorn = (v) => npcs.honk(v);
+  npcs.density = crowdDensity(clock.hour);
+  npcs.rain = weather.params.rain;
+  npcs.populate(player.renderPos);
+  const lampLights = new LampLights(scene, city.lamps, LAMP_LIGHTS[preset.id]);
+  const rain = new Rain(RAIN_DROPS[preset.id]);
+  scene.add(rain.mesh);
+  sky.onThunder = (delay, strength) => sfx.thunder(delay, strength);
+  const minimap = new Minimap($<HTMLCanvasElement>('minimap'), $<HTMLCanvasElement>('bigmap-canvas'), $('bigmap'));
+  const waterU = (water.material as THREE.ShaderMaterial).uniforms;
   const dyn = new DynamicResolution(preset.minScale);
   dyn.enabled = settings.dynres;
 
@@ -85,6 +107,9 @@ async function boot(): Promise<void> {
   sky.updateEnvironment(gr.renderer);
   cam.update(0, input, player.renderPos, { excludeCollider: player.collider });
   vehicles.render(1, 0);
+  camera.updateMatrixWorld();
+  npcs.update(0, player.renderPos, true, camera);
+  npcs.render(camera.position);
   gr.renderer.compile(scene, camera);
 
   // ---------- Menu ----------
@@ -136,6 +161,20 @@ async function boot(): Promise<void> {
     saveSettings();
   };
   $('btn-reload').onclick = () => location.reload();
+  const selTime = $<HTMLSelectElement>('sel-time');
+  selTime.value = settings.time;
+  selTime.onchange = () => {
+    settings.time = selTime.value as TimeMode;
+    clock.setMode(settings.time);
+    saveSettings();
+  };
+  const selWeather = $<HTMLSelectElement>('sel-weather');
+  selWeather.value = settings.weather;
+  selWeather.onchange = () => {
+    settings.weather = selWeather.value as WeatherKind | 'auto';
+    weather.setForced(settings.weather === 'auto' ? null : settings.weather);
+    saveSettings();
+  };
 
   $('gpu-info').textContent = `GPU dikesan: ${gr.gpuName}`;
   if (isIntegratedGpu(gr.gpuName)) {
@@ -200,7 +239,10 @@ async function boot(): Promise<void> {
     subEl.classList.remove('hidden');
     subTimer = (e.seconds ?? 3) * 1000;
   });
-  $('hud-clock').textContent = SCENE_CLOCK;
+  const clockEl = $('hud-clock'), weatherEl = $('hud-weather');
+  let ambTimer = 0, mapTimer = 0, blipTimer = 0;
+  let blips: Blip[] = [];
+  const focus = new THREE.Vector3();
 
   const frame = (now: number) => {
     requestAnimationFrame(frame);
@@ -217,6 +259,20 @@ async function boot(): Promise<void> {
     time += dt;
 
     if (input.wasPressed('F3')) setFps(!settings.showFps);
+    if (playing && input.wasPressed('KeyM')) minimap.toggle();
+
+    // ---- jam & cuaca (berjalan hanya semasa bermain) ----
+    if (playing) {
+      const before = clock.hour;
+      clock.update(dt);
+      const gh = (clock.hour - before + 24) % 24;
+      weather.update(dt, gh < 12 ? gh : 0, clock.hour);
+    }
+    sky.update(clock.hour, weather.params, dt, time);
+    gr.renderer.toneMappingExposure = sky.exposure;
+    sky.maybeUpdateEnvironment(gr.renderer);
+    city.setAmbient(sky.night, weather.wetness, weather.params.dark);
+    waterU.uSunColor.value.copy(sky.lightColor).multiplyScalar(1 - sky.night * 0.7);
 
     if (playing) {
       const { steps, alpha } = loop.advance(dt);
@@ -243,7 +299,19 @@ async function boot(): Promise<void> {
     }
     input.endFrame();
 
-    sky.follow(player.renderPos, preset.shadowRange);
+    // ---- orang ramai ----
+    const cur = vehicles.current;
+    focus.copy(cur && vehicles.state === 'driving' ? cur.currPos : player.renderPos);
+    camera.updateMatrixWorld();
+    npcs.playerVehicle = cur;
+    npcs.rain = weather.params.rain;
+    npcs.density = crowdDensity(clock.hour) * (1 - weather.params.rain * 0.4);
+    if (playing) npcs.update(dt, focus, vehicles.state === 'foot', camera);
+    npcs.render(camera.position);
+    lampLights.update(dt, camera.position, sky.night);
+    rain.update(camera.position, time % 600, weather.params.rain, weather.params.wind, (1 - sky.night * 0.75) * (1 - weather.params.dark * 0.4));
+
+    sky.follow(focus, preset.shadowRange, camera.position);
     city.update(time);
     waterTime.value = time;
 
@@ -267,8 +335,48 @@ async function boot(): Promise<void> {
       subTimer -= dtMs;
       if (subTimer <= 0) subEl.classList.add('hidden');
     }
+    // ---- peta mini ----
+    mapTimer += dtMs;
+    blipTimer -= dtMs;
+    if (blipTimer <= 0) {
+      blipTimer = 500;
+      blips = [];
+      for (const v of vehicles.vehicles) {
+        if (v === cur) continue;
+        const role = vehicles.roles.get(v);
+        if (role === 'boat') blips.push({ x: v.currPos.x, z: v.currPos.z, color: '#4cc9f0', size: 3.5 });
+        else if (role === 'parked' && v.currPos.distanceTo(focus) < 120) blips.push({ x: v.currPos.x, z: v.currPos.z, color: '#ffd166', size: 2.6 });
+      }
+    }
+    if (playing && mapTimer > 33) {
+      mapTimer = 0;
+      const facing = cur && vehicles.state === 'driving' ? cur.cameraYaw() : player.facing;
+      minimap.draw(focus.x, focus.z, cam.yaw, facing, cur && vehicles.state === 'driving' ? Math.abs(cur.speed) : 0, blips);
+    }
+    // ---- bunyi suasana ----
+    ambTimer += dtMs;
+    if (playing && ambTimer > 100) {
+      const adt = ambTimer / 1000;
+      ambTimer = 0;
+      const shore = THREE.MathUtils.clamp(1 - Math.abs(focus.z - 150) / 75, 0, 1);
+      const urban = THREE.MathUtils.clamp((130 - focus.z) / 60, 0, 1);
+      const w = weather.params;
+      const day = 1 - sky.night;
+      sfx.setAmbience({
+        city: urban * (0.45 + 0.55 * day) * (vehicles.state === 'driving' ? 0.6 : 1),
+        waves: shore,
+        birds: day * (1 - w.rain) * (1 - w.storm) * (0.35 + 0.65 * (1 - urban)) * (clock.hour > 6.5 && clock.hour < 19 ? 1 : 0),
+        crickets: sky.night * (1 - w.rain * 0.8),
+        rain: w.rain,
+        crowd: Math.min(1, npcs.nearby(focus, 18) / 14),
+        wind: w.wind * (0.3 + shore * 0.7),
+      }, adt);
+    }
+
     hudTimer += dtMs;
     if (hudTimer > 80) {
+      clockEl.textContent = clock.label;
+      weatherEl.textContent = weather.label;
       hudTimer = 0;
       const vh = vehicles.hud();
       vehHud.classList.toggle('hidden', !vh.driving);
@@ -290,6 +398,8 @@ async function boot(): Promise<void> {
           `Skrin ${refreshHz} Hz · Had ${limiter.cap || 'ikut skrin'}\n` +
           `Preset ${preset.label} · ${gr.resolution} · skala ${Math.round(dyn.scale * 100)}%${dyn.enabled ? '' : ' (tetap)'}\n` +
           `Draw call ${info.render.calls} · Segi tiga ${(info.render.triangles / 1000).toFixed(0)}k\n` +
+          `NPC ${npcs.stats.active} aktif · ${npcs.stats.near}+${npcs.stats.far} dilukis · Lampu ${lampLights.count}\n` +
+          `Jam ${clock.label} · ${weather.label} · basah ${Math.round(weather.wetness * 100)}%\n` +
           `GPU ${gr.gpuName.slice(0, 60)}`;
       }
     }
@@ -312,6 +422,14 @@ async function boot(): Promise<void> {
     vehicles,
     events,
     input,
+    npcs,
+    clock,
+    weather,
+    minimap,
+    cityObj: city,
+    lampLights,
+    rain,
+    clockSet: (h: number) => { clock.hour = h; },
     cam,
     scene,
     physics,

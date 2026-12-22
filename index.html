@@ -13,14 +13,17 @@
   <div id="hud" class="hidden">
     <div id="hud-top">
       <div id="hud-clock">18:40</div>
+      <div id="hud-weather">Cerah</div>
       <div id="hud-money">RM 250</div>
     </div>
+    <div id="minimap-wrap"><canvas id="minimap" width="240" height="160"></canvas></div>
     <div id="hud-location"><span id="loc-name">Persiaran Pantai</span><small>Seri Bayu, Malaysia</small></div>
     <div id="hud-bars">
       <div class="bar"><i id="bar-health"></i></div>
       <div class="bar stamina"><i id="bar-stamina"></i></div>
     </div>
-    <div id="hud-hint">WASD gerak · Tetikus kamera · Shift lari · Space lompat · F curi/naik kenderaan · F3 FPS · Esc menu</div>
+    <div id="hud-hint">WASD gerak · Tetikus kamera · Shift lari · Space lompat · F curi/naik kenderaan · M peta · F3 FPS · Esc menu</div>
+    <div id="bigmap" class="hidden"><canvas id="bigmap-canvas" width="1040" height="1060"></canvas></div>
     <div id="veh-hud" class="hidden">
       <div id="veh-speed">0</div><div id="veh-unit">km/j</div>
       <div id="veh-name">Sedan</div>
@@ -36,7 +39,7 @@
   <div id="overlay">
     <div class="panel">
       <h1>DUNIA <span>BEBAS</span></h1>
-      <p class="tag">Seri Bayu, Malaysia · FASA 2</p>
+      <p class="tag">Seri Bayu, Malaysia · FASA 3</p>
       <div id="loading">Memuatkan bandar…</div>
       <div id="menu" class="hidden">
         <button id="btn-play" class="primary">MAIN</button>
@@ -53,6 +56,28 @@
               <option value="144">144</option>
             </select>
           </label>
+          <div class="two">
+            <label>Waktu
+              <select id="sel-time">
+                <option value="kitaran">Berjalan (1 minit = 1 jam)</option>
+                <option value="pagi">Kekal pagi</option>
+                <option value="tengahari">Kekal tengah hari</option>
+                <option value="senja">Kekal senja</option>
+                <option value="malam">Kekal malam</option>
+              </select>
+            </label>
+            <label>Cuaca
+              <select id="sel-weather">
+                <option value="auto">Berubah sendiri</option>
+                <option value="cerah">Cerah</option>
+                <option value="berawan">Berawan</option>
+                <option value="mendung">Mendung</option>
+                <option value="hujan">Hujan</option>
+                <option value="ribut">Ribut petir</option>
+                <option value="jerebu">Berjerebu</option>
+              </select>
+            </label>
+          </div>
           <label class="row"><input type="checkbox" id="chk-dynres" checked /> Resolusi dinamik</label>
           <label class="row"><input type="checkbox" id="chk-fps" /> Papar FPS (F3)</label>
           <label>Kepekaan tetikus
@@ -61,7 +86,7 @@
         </div>
         <p id="gpu-info" class="small"></p>
         <p id="gpu-tip" class="tip hidden"></p>
-        <p id="reload-note" class="tip hidden">Kepadatan pokok, bangunan jauh &amp; jumlah trafik akan ikut preset baru selepas muat semula. <button id="btn-reload">Muat semula</button></p>
+        <p id="reload-note" class="tip hidden">Kepadatan pokok, bangunan jauh, jumlah trafik &amp; orang ramai akan ikut preset baru selepas muat semula. <button id="btn-reload">Muat semula</button></p>
         <p class="small">Klik MAIN untuk kunci tetikus. Tekan Esc untuk kembali ke menu ini.</p>
       </div>
     </div>

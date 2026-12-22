@@ -12,12 +12,23 @@ import {
 const C = (hex: string) => new THREE.Color(hex);
 const WHITE = C('#ffffff');
 
+/** Tempat duduk NPC (bangku dataran, kerusi kedai mamak). yaw: arah menghadap (model +z). */
+export interface Seat { x: number; y: number; z: number; yaw: number }
+/** Halangan kecil tanpa pelanggar fizik (meja, bangku, payung) - untuk laluan NPC */
+export interface Prop { x: number; z: number; r: number }
+export interface StreetLamp { x: number; z: number; hx: number; hz: number; hy: number }
+
 export interface City {
   group: THREE.Group;
   update(time: number): void;
   setAnisotropy(a: number): void;
+  /** night 0..1, wet 0..1 (jalan basah), dark 0..1 (awan tebal) */
+  setAmbient(night: number, wet: number, dark: number): void;
   spawn: THREE.Vector3;
   stats: { meshes: number; colliders: number };
+  seats: Seat[];
+  props: Prop[];
+  lamps: StreetLamp[];
 }
 
 /** Bina bandar Seri Bayu. Semua geometri digabung ikut bahan supaya draw call sedikit. */
@@ -194,9 +205,10 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
   base.receiveShadow = true;
   group.add(base);
 
+  const asphaltMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.85 });
   const asphalt = new THREE.Mesh(
     new THREE.PlaneGeometry(BOUNDS.x1 - BOUNDS.x0 + 40, PROMENADE.z0 - BOUNDS.z0 + 20),
-    new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.85 }),
+    asphaltMat,
   );
   asphalt.rotation.x = -Math.PI / 2;
   asphalt.position.set(0, 0, (PROMENADE.z0 + BOUNDS.z0 - 20) / 2);
@@ -331,6 +343,8 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
 
   // ---------- Blok bandar ----------
   const lamps: { x: number; z: number; rot: number }[] = [];
+  const seats: Seat[] = [];
+  const props: Prop[] = [];
   const palms: { x: number; z: number; s: number }[] = [];
   const pastel = ['#f2c6a0', '#bfe3d0', '#f6e3a1', '#c9d8f0', '#f3b7b7', '#e7d1f0', '#fff4e0', '#cde7b0', '#f7d7b5', '#b9dcd9'];
   let signIndex = 1;
@@ -416,10 +430,15 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
           const leg = painted(new THREE.CylinderGeometry(0.06, 0.06, 0.75, 6), C('#777'));
           leg.translate(tx, 0.37, tz);
           paintBatch.add(leg, M);
+          const tw = local(tx, 0, tz);
+          props.push({ x: tw.x, z: tw.z, r: 1.3 });
           for (const [sx, sz] of [[-0.8, 0], [0.8, 0], [0, 0.8], [0, -0.8]]) {
             const st = painted(new THREE.CylinderGeometry(0.2, 0.17, 0.45, 8), C(rng.pick(['#d62828', '#1d4ed8', '#16a34a'])));
             st.translate(tx + sx, 0.22, tz + sz);
             paintBatch.add(st, M);
+            // kerusi menghadap meja
+            const sw = local(tx + sx, 0, tz + sz);
+            seats.push({ x: sw.x, y: CURB_H + 0.45, z: sw.z, yaw: Math.atan2(tw.x - sw.x, tw.z - sw.z) });
           }
         }
       }
@@ -529,6 +548,12 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
       const bx = cx + Math.cos(a) * 11, bz = cz + Math.sin(a) * 11;
       paintBatch.add(painted(new THREE.BoxGeometry(2.2, 0.12, 0.6), C('#8a5a35')), placeMatrix(bx, CURB_H + 0.5, bz, -a + Math.PI / 2));
       paintBatch.add(painted(new THREE.BoxGeometry(2.0, 0.45, 0.4), C('#555')), placeMatrix(bx, CURB_H + 0.22, bz, -a + Math.PI / 2));
+      props.push({ x: bx, z: bz, r: 1.2 });
+      // dua tempat duduk, menghadap air pancut
+      const tx = -Math.sin(a), tz = Math.cos(a);
+      for (const s of [-0.55, 0.55]) {
+        seats.push({ x: bx + tx * s, y: CURB_H + 0.56, z: bz + tz * s, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) });
+      }
     }
     // pokok kelapa sawit sekeliling
     for (let x = b.x0 + 5; x <= b.x1 - 5; x += 10) {
@@ -613,7 +638,10 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
     paintBatch.add(painted(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), C('#ddd')), placeMatrix(x, y + 1.2, z));
     paintBatch.add(painted(new THREE.ConeGeometry(1.6, 0.6, 10), C(rng.pick(['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#ffd166']))), placeMatrix(x, y + 2.5, z));
     paintBatch.add(painted(new THREE.BoxGeometry(0.7, 0.15, 1.9), C('#f1f1f1')), placeMatrix(x + 1.2, y + 0.3, z + 0.5, rng.range(-0.3, 0.3)));
+    props.push({ x, z, r: 0.5 }, { x: x + 1.2, z: z + 0.5, r: 1.1 });
   }
+  // air pancut dataran sebagai halangan
+  for (const b of blocks) if (b.kind === 'dataran') props.push({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, r: 7.6 });
 
   // ---------- Bangunan latar jauh (tiada pelanggar) ----------
   for (let i = 0; i < preset.farBuildings; i++) {
@@ -683,6 +711,37 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
   }
 
   // ---------- Lampu jalan (InstancedMesh) ----------
+  const lampList: StreetLamp[] = lamps.map((l) => ({
+    x: l.x, z: l.z, hx: l.x + Math.sin(l.rot) * 1.6, hz: l.z + Math.cos(l.rot) * 1.6, hy: CURB_H + 6.7,
+  }));
+  const headMat = new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffd59a', emissiveIntensity: 2.2 });
+  // cahaya lampu di jalan (palsu, murah): bulatan bercahaya, hanya waktu malam
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const x = c.getContext('2d')!;
+      const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,214,150,1)');
+      g.addColorStop(0.45, 'rgba(255,190,120,0.45)');
+      g.addColorStop(1, 'rgba(255,170,100,0)');
+      x.fillStyle = g;
+      x.fillRect(0, 0, 64, 64);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })(),
+    transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -4, fog: true,
+  });
+  {
+    const pg = new THREE.PlaneGeometry(1, 1);
+    pg.rotateX(-Math.PI / 2);
+    const pools = new THREE.InstancedMesh(pg, poolMat, lampList.length);
+    lampList.forEach((l, i) => pools.setMatrixAt(i, placeMatrix(l.hx, CURB_H + 0.02, l.hz, 0, 15, 1, 15)));
+    pools.renderOrder = 1;
+    group.add(pools);
+  }
   {
     const pole = new THREE.CylinderGeometry(0.07, 0.13, 7, 10);
     pole.translate(0, 3.5, 0);
@@ -691,7 +750,6 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
     const head = new THREE.BoxGeometry(0.35, 0.12, 0.7);
     head.translate(0, 6.82, 1.6);
     const poleMat = new THREE.MeshStandardMaterial({ color: '#5b6066', metalness: 0.6, roughness: 0.4 });
-    const headMat = new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffd59a', emissiveIntensity: 2.2 });
     const parts = [new THREE.InstancedMesh(pole, poleMat, lamps.length), new THREE.InstancedMesh(arm, poleMat, lamps.length), new THREE.InstancedMesh(head, headMat, lamps.length)];
     lamps.forEach((l, i) => {
       const m = placeMatrix(l.x, CURB_H, l.z, l.rot);
@@ -786,8 +844,25 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
     group,
     spawn: new THREE.Vector3(-40, CURB_H + 1.2, PROMENADE.z0 + 4),
     stats: { meshes: meshCount, colliders: physics.colliderCount },
+    seats,
+    props,
+    lamps: lampList,
     update(time: number) {
       timeUniform.value = time;
+    },
+    setAmbient(night: number, wet: number, dark: number) {
+      // tingkap menyala waktu malam / hari gelap
+      const win = 0.1 + Math.max(night, dark * 0.35) * 0.95;
+      for (const s of styles) facadeMat[s].emissiveIntensity = win;
+      signMat.emissiveIntensity = 0.22 + night * 1.1;
+      headMat.emissiveIntensity = 0.35 + night * 2.6;
+      poolMat.opacity = night * 0.55;
+      // jalan basah: lebih licin & gelap, memantulkan langit
+      asphaltMat.roughness = 0.85 - wet * 0.55;
+      asphaltMat.color.setScalar(1 - wet * 0.35);
+      asphaltMat.envMapIntensity = 1 + wet * 1.5;
+      sidewalkMat.roughness = 0.9 - wet * 0.45;
+      sidewalkMat.color.setScalar(1 - wet * 0.25);
     },
     setAnisotropy(a: number) {
       for (const t of textures) {

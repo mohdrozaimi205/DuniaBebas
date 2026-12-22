@@ -2,8 +2,70 @@
 
 Kemaskini terakhir: 22 Disember 2026
 
-## Status: FASA 2 siap, menunggu "teruskan" daripada Abang Mie
+## Status: FASA 3 siap, menunggu "teruskan" daripada Abang Mie
 
+### FASA 3 — Bandar hidup ✅
+- **Orang ramai** (`src/npc/`):
+  - 4 jenis badan: lelaki rambut pendek, perempuan rambut panjang, perempuan bertudung, lelaki botak. Warna kulit, baju, seluar dan rambut rawak. Saiz badan berbeza sedikit.
+  - Jumlah ikut preset: Rendah 60, Sederhana 130, Tinggi 200, Ultra 280 orang aktif.
+  - Dilukis dengan InstancedMesh. Animasi berjalan, lari dan duduk dikira dalam GPU (vertex shader), jadi beratus orang perlu kira-kira 8 draw call sahaja. Bayang ikut animasi.
+  - Dua tahap butiran: dekat ~7 ribu bucu (ada muka), jauh ~2.4 ribu bucu. Orang di luar skrin tidak dilukis.
+  - Laluan pejalan kaki: kaki lima keliling setiap blok, lintasan zebra di simpang, persiaran pantai, pantai (masuk ikut bukaan pagar) dan Dataran. 1150 titik laluan.
+  - Tingkah laku:
+    - Berjalan di kaki lima dan tunggu di lintasan sehingga tiada kereta.
+    - Duduk di kedai mamak dan bangku Dataran.
+    - Berpayung bila hujan.
+    - Mengelak ke tepi bila kereta laju menghampiri atau pemain membunyikan hon.
+    - Bila dilanggar: jatuh, baring 3–5 saat, bangun dan lari. Jika pemain yang melanggar, peristiwa `langgar_pejalan` direkod (untuk polis dalam FASA 5).
+    - Lari bila berlaku jenayah berdekatan.
+  - Lebih ramai orang pada waktu siang dan petang, kurang pada lewat malam. Kereta trafik brek untuk pejalan kaki.
+- **Siang/malam** (`src/world/clock.ts`, `sky.ts`):
+  - 1 minit sebenar = 1 jam dalam game. Matahari terbit 7:10, terbenam 19:20 (waktu Malaysia).
+  - Matahari bergerak di langit; bulan dan bintang pada waktu malam.
+  - Waktu malam: tingkap bangunan dan papan tanda menyala, lampu jalan menerangi jalan (lampu sebenar berdekatan dengan kamera + bulatan cahaya), lampu kereta.
+  - Menu **Waktu**: berjalan / kekal pagi / tengah hari / senja / malam.
+- **Cuaca** (`src/world/weather.ts`):
+  - 6 jenis: cerah, berawan, mendung, hujan, ribut petir, berjerebu. Bertukar sendiri secara beransur (~25 saat). Ribut lebih kerap waktu petang, macam di Malaysia.
+  - Awan bergerak ikut angin, titisan hujan, jalan basah berkilat, kabus, kilat dan guruh, jerebu kekuningan.
+  - Menu **Cuaca**: berubah sendiri atau pilih tetap.
+- **Peta mini** (bawah kiri) berpusing ikut kamera. Ada anak panah pemain, kenderaan diletak (kuning) dan bot (biru). Zoom keluar bila laju. Tekan **M** untuk peta penuh dengan nama tempat.
+- **Bunyi bandar** (Web Audio, tiada fail): bunyi trafik, ombak di pantai, burung waktu pagi, cengkerik waktu malam, hujan, angin, suara orang ramai (desir), guruh selepas kilat.
+
+### Ujian FASA 3
+- `npm test`: 39 ujian lulus. 13 ujian baru: jam, cuaca, graf laluan (bersambung, lintasan, tiada titik atas jalan raya), ketinggian pantai, bilangan bucu LOD watak.
+- `npm run build`: berjaya. Tiada ralat dalam console.
+- Simulasi automatik 5 minit (NPC + trafik + fizik):
+  - 0.17% sampel NPC di atas jalan raya di luar lintasan; 0.31% bertindih dinding/tiang.
+  - Tiada NPC tersangkut lebih 1 saat. NPC mengelak kenderaan 26 kali.
+  - 1 orang dilanggar trafik (kereta perlahan di simpang).
+  - Simulasi 2 minit untuk 130 NPC: 2.2 saat masa CPU (~0.3 ms setiap frame).
+- Diperiksa dengan tangkapan skrin: siang, malam, hujan, payung, duduk di mamak, jatuh bila dilanggar, peta mini, peta penuh.
+
+### Prestasi FASA 3 (diukur benar)
+GPU AMD Radeon terbina (bukan NVIDIA), panel browser app Claude, pandangan Persiaran Pantai (orang ramai + trafik + langit + cuaca):
+
+| Preset | Resolusi | NPC aktif / dilukis | Petang cerah | Malam hujan | Draw call | Segi tiga |
+|---|---|---|---|---|---|---|
+| Rendah | 960×720 | 60 / 15 | 2.8 ms (~357 FPS) | 2.8 ms (~357 FPS) | 61 | 192 ribu |
+| Sederhana | 1200×900 | 130 / 40 | 7.8 ms (~128 FPS) | 7.9 ms (~127 FPS) | 85 | 468 ribu |
+| Tinggi | 1280×960 | 200 / 96 | 11.6 ms (~86 FPS) | 12.1 ms (~83 FPS) | 100 | 613 ribu |
+| Ultra | 1280×960 | 280 / 148 | 12.7 ms (~79 FPS) | 13.7 ms (~73 FPS) | 103 | 797 ribu |
+
+- Kerja CPU NPC: 0.1–0.4 ms setiap frame.
+- Pantulan langit dijana semula setiap beberapa saat bila matahari bergerak: ~7.5 ms sekali (dulu 32 ms, sekarang penjana diguna semula).
+
+**Belum diuji:**
+- Laptop L dengan NVIDIA dalam Chrome/Edge biasa.
+- Laptop D langsung. Ini fasa paling berat setakat ini, jadi Laptop D patut cuba preset Rendah dahulu.
+
+### Had FASA 3 (jujur)
+- **Tiada kanak-kanak** dalam orang ramai buat masa ini (hanya dewasa).
+- **NPC tiada badan fizik**: pemain berjalan kaki boleh menembusi mereka, tetapi NPC akan ke tepi.
+- **NPC belum bercakap.** Suara dan reaksi kepada suara pemain dibuat dalam FASA 6.
+- **Lampu jalan**: hanya 4–8 lampu berdekatan kamera beri cahaya sebenar (ikut preset). Yang lain guna bulatan cahaya palsu atas jalan.
+- **Lampu isyarat** belum ada. Pejalan kaki tunggu sehingga jalan kosong (paling lama 10 saat).
+- Hujan tidak masuk ke bawah bumbung secara tepat. Hujan berhampiran kaki lima mungkin nampak sedikit.
+- Kepadatan orang tidak berubah serta-merta bila preset ditukar. Perlu muat semula (ada butang dalam menu).
 ### FASA 2 — Kenderaan ✅
 - **Data modular** `src/data/vehicles.json`: 8 jenis kenderaan (sedan, hatch, SUV, teksi, pikap, van, motosikal kapcai, bot laju) dengan saiz, jisim, kuasa enjin, had laju, brek, stereng, roda dan senarai warna. Jenis baru boleh ditambah di sini sahaja. Data disemak oleh `validateSpec`.
 - **Model licin dijana kod** (`src/vehicles/models.ts`): profil sisi bulat, badan melengkung (tumblehome), normal licin, lubang tayar, cermin gelap, lampu, roda dengan rim. Teksi dua-tona dengan papan tanda bumbung. Cat clearcoat pada preset Tinggi/Ultra.
@@ -127,7 +189,6 @@ Setiap frame ~47 draw call. Segi tiga: ~134 ribu (Rendah) hingga ~240 ribu (Ting
 
 ### Isu diketahui / nota
 - Saiz JS ~5 MB (1.8 MB gzip), kebanyakannya Rapier WASM. Boleh dipecahkan kemudian.
-- Waktu dan matahari tetap pada 18:40. Waktu siang/malam sebenar akan dibuat dalam FASA 3.
 - Kepadatan pokok, bangunan jauh, butiran laut dan jumlah trafik hanya berubah selepas muat semula (ada butang dalam menu).
 - Repo: https://github.com/mohdrozaimi205/DuniaBebas (awam)
 - Main di: https://mohdrozaimi205.github.io/DuniaBebas/
@@ -135,8 +196,8 @@ Setiap frame ~47 draw call. Segi tiga: ~134 ribu (Rendah) hingga ~240 ribu (Ting
 - Git dan GitHub CLI dipasang di Laptop L. Repo guna `core.longpaths=true` sebab laluan folder panjang.
 
 ## Seterusnya
-1. Abang Mie cuba curi dan pandu kenderaan di Laptop L (Chrome, GPU NVIDIA) dan Laptop D, kemudian laporkan FPS (F3).
-2. FASA 3: bandar hidup. NPC ramai, siang/malam, cuaca, peta mini, bunyi bandar.
+1. Abang Mie cuba di Laptop L (Chrome, GPU NVIDIA) dan Laptop D, kemudian laporkan FPS (F3). Cuba tukar Waktu dan Cuaca dalam menu.
+2. FASA 4: watak. Pilih/ubah rupa pemain, pakaian, animasi lebih banyak, kanak-kanak dalam orang ramai (bukan sasaran).
 
 ## Cara jalankan
 ```

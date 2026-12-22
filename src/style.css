@@ -8,10 +8,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0d0f14; f
 #hud-top { position: absolute; top: 22px; right: 28px; text-align: right; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
 #hud-clock { font-size: 15px; font-weight: 600; letter-spacing: 2px; opacity: .85; }
 #hud-money { font-size: 30px; font-weight: 800; color: #7dff9b; letter-spacing: 1px; }
-#hud-location { position: absolute; left: 28px; bottom: 74px; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+#hud-weather { font-size: 12px; letter-spacing: 1px; opacity: .75; margin-bottom: 2px; }
+#minimap-wrap { position: absolute; left: 28px; bottom: 46px; width: 240px; height: 160px; border-radius: 10px; overflow: hidden; border: 2px solid rgba(0,0,0,.55); box-shadow: 0 4px 18px rgba(0,0,0,.45); }
+#minimap { display: block; width: 240px; height: 160px; }
+#bigmap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5,8,14,.72); }
+#bigmap canvas { height: min(92vh, 1060px); aspect-ratio: 1040 / 1060; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+#hud-location { position: absolute; left: 284px; bottom: 46px; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
 #hud-location span { display: block; font-size: 22px; font-weight: 800; letter-spacing: 1px; }
 #hud-location small { font-size: 12px; opacity: .75; letter-spacing: 2px; text-transform: uppercase; }
-#hud-bars { position: absolute; left: 28px; bottom: 40px; display: flex; gap: 6px; }
+#hud-bars { position: absolute; left: 28px; bottom: 32px; display: flex; gap: 4px; width: 240px; }
+#hud-bars .bar { flex: 1; width: auto; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .bar { width: 120px; height: 8px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #3fd16b, #7dff9b); transition: width .15s; }
 .bar.stamina i { background: linear-gradient(90deg, #2f9bd6, #7fd3ff); }

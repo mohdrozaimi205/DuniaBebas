@@ -41,31 +41,37 @@ export interface Humanoid {
   rig: Rig;
 }
 
-export function buildHumanoid(look: Look = DEFAULT_LOOK, detail = 1): Humanoid {
+/** Peranan warna setiap bahagian: NPC ramai tukar warna ikut instance, pemain guna warna tetap. */
+export type PartRole = 'skin' | 'shirt' | 'pants' | 'shoes' | 'hair' | 'fixed';
+export const ROLE_INDEX: Record<PartRole, number> = { skin: 0, shirt: 1, pants: 2, shoes: 3, hair: 4, fixed: 5 };
+export interface BodyPart { geo: THREE.BufferGeometry; bone: number; role: PartRole; color: string }
+
+/** Kedudukan sendi (ruang model, rehat) - sama dengan rangka tulang di bawah. */
+export function jointPivots(body: Look['body']) {
+  const sh = body === 'perempuan' ? 0.175 : 0.2;
+  return { sh, hips: HIP_Y, spine: HIP_Y + 0.05, head: HIP_Y + 0.62, shoulder: HIP_Y + 0.52, elbow: HIP_Y + 0.23, hipJoint: HIP_Y - 0.04, knee: HIP_Y - 0.47 };
+}
+
+/**
+ * Bahagian badan. detail 0 = versi ringan untuk NPC jauh (kurang segi tiga, tiada mata/telinga/jari).
+ */
+export function humanoidParts(look: Look, detail = 1): BodyPart[] {
   const fem = look.body === 'perempuan';
   const sh = fem ? 0.175 : 0.2; // separuh lebar bahu
-  const radial = detail >= 1 ? 12 : 8;
-  const parts: THREE.BufferGeometry[] = [];
-  const col = (c: string) => new THREE.Color(c);
+  // 1 = pemain (penuh), 0.5 = NPC dekat, 0 = NPC jauh
+  const full = detail >= 1;
+  const fine = detail >= 0.5;
+  const radial = full ? 12 : fine ? 8 : 5;
+  const small = full ? 8 : 5;
+  const parts: BodyPart[] = [];
+  const roleOf = (c: string): PartRole =>
+    c === look.skin ? 'skin' : c === look.shirt ? 'shirt' : c === look.pants ? 'pants' : c === look.shoes ? 'shoes' : c === look.hair ? 'hair' : 'fixed';
 
   function add(g: THREE.BufferGeometry, bone: B, color: string, m?: THREE.Matrix4): void {
-    let geo = g.index ? g.toNonIndexed() : g;
+    const geo = g.index ? g.toNonIndexed() : g;
     if (m) geo.applyMatrix4(m);
     geo.deleteAttribute('uv');
-    const n = geo.getAttribute('position').count;
-    const c = col(color);
-    const colors = new Float32Array(n * 3);
-    const si = new Uint16Array(n * 4);
-    const sw = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) {
-      colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
-      si[i * 4] = bone;
-      sw[i * 4] = 1;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    parts.push(geo);
+    parts.push({ geo, bone, role: roleOf(color), color });
   }
   const M = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) =>
     new THREE.Matrix4().compose(
@@ -73,8 +79,8 @@ export function buildHumanoid(look: Look = DEFAULT_LOOK, detail = 1): Humanoid {
       new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
       new THREE.Vector3(sx, sy, sz),
     );
-  const sphere = (seg = radial) => new THREE.SphereGeometry(1, seg, Math.max(6, seg * 0.75 | 0));
-  const capsule = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 4, radial);
+  const sphere = (seg = radial) => new THREE.SphereGeometry(1, seg, Math.max(full ? 6 : 4, seg * 0.75 | 0));
+  const capsule = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, full ? 4 : fine ? 2 : 1, radial);
 
   // ---- Badan (torso) dengan profil pinggang-dada ----
   const prof = fem
@@ -86,24 +92,26 @@ export function buildHumanoid(look: Look = DEFAULT_LOOK, detail = 1): Humanoid {
   add(sphere(), B.hips, look.pants, M(0, 0.93, -0.005, fem ? 0.175 : 0.16, 0.12, 0.11));
   // leher & kepala
   add(new THREE.CylinderGeometry(0.048, 0.055, 0.12, radial), B.head, look.skin, M(0, 1.57, 0));
-  add(sphere(16), B.head, look.skin, M(0, 1.7, 0.005, 0.098, 0.118, 0.11));
+  add(sphere(full ? 16 : fine ? 10 : 7), B.head, look.skin, M(0, 1.7, 0.005, 0.098, 0.118, 0.11));
   add(sphere(), B.head, look.skin, M(0, 1.635, 0.025, 0.075, 0.07, 0.08)); // rahang
-  add(new THREE.ConeGeometry(0.017, 0.045, 6), B.head, look.skin, M(0, 1.69, 0.115, 1, 1, 1, Math.PI / 2));
-  for (const s of [-1, 1]) {
-    add(sphere(8), B.head, '#1a1410', M(s * 0.036, 1.715, 0.098, 0.013, 0.011, 0.008)); // mata
-    add(sphere(8), B.head, look.hair, M(s * 0.038, 1.738, 0.1, 0.022, 0.006, 0.008)); // kening
-    add(sphere(8), B.head, look.skin, M(s * 0.1, 1.7, -0.005, 0.014, 0.03, 0.022)); // telinga
+  if (fine) {
+    add(new THREE.ConeGeometry(0.017, 0.045, 6), B.head, look.skin, M(0, 1.69, 0.115, 1, 1, 1, Math.PI / 2));
+    for (const s of [-1, 1]) {
+      add(sphere(small), B.head, '#1a1410', M(s * 0.036, 1.715, 0.098, 0.013, 0.011, 0.008)); // mata
+      add(sphere(small), B.head, look.hair, M(s * 0.038, 1.738, 0.1, 0.022, 0.006, 0.008)); // kening
+      add(sphere(small), B.head, look.skin, M(s * 0.1, 1.7, -0.005, 0.014, 0.03, 0.022)); // telinga
+    }
+    add(sphere(small), B.head, '#8a4a3c', M(0, 1.645, 0.098, 0.022, 0.006, 0.006)); // bibir
   }
-  add(sphere(8), B.head, '#8a4a3c', M(0, 1.645, 0.098, 0.022, 0.006, 0.006)); // bibir
   // rambut
   if (look.hairStyle === 'tudung') {
-    add(sphere(16), B.head, look.hair, M(0, 1.7, -0.005, 0.112, 0.13, 0.122));
+    add(sphere(full ? 16 : fine ? 10 : 7), B.head, look.hair, M(0, 1.7, -0.005, 0.112, 0.13, 0.122));
     add(new THREE.ConeGeometry(0.2, 0.32, radial, 1, true), B.spine, look.hair, M(0, 1.5, -0.01, 1, 1, 0.75));
     // muka terbuka: lukis semula muka sedikit ke hadapan
-    add(sphere(12), B.head, look.skin, M(0, 1.685, 0.04, 0.075, 0.095, 0.075));
-    for (const s of [-1, 1]) add(sphere(8), B.head, '#1a1410', M(s * 0.032, 1.705, 0.112, 0.012, 0.01, 0.006));
+    add(sphere(full ? 12 : fine ? 8 : 5), B.head, look.skin, M(0, 1.685, 0.04, 0.075, 0.095, 0.075));
+    if (fine) for (const s of [-1, 1]) add(sphere(small), B.head, '#1a1410', M(s * 0.032, 1.705, 0.112, 0.012, 0.01, 0.006));
   } else if (look.hairStyle !== 'botak') {
-    const cap = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    const cap = new THREE.SphereGeometry(1, full ? 16 : fine ? 10 : 7, full ? 10 : fine ? 6 : 4, 0, Math.PI * 2, 0, Math.PI * 0.58);
     add(cap, B.head, look.hair, M(0, 1.705, -0.012, 0.106, 0.125, 0.12, -0.25));
     if (look.hairStyle === 'panjang') {
       add(capsule(0.09, 0.22), B.head, look.hair, M(0, 1.56, -0.07, 1.15, 1, 0.55));
@@ -119,7 +127,7 @@ export function buildHumanoid(look: Look = DEFAULT_LOOK, detail = 1): Humanoid {
     add(capsule(0.047, 0.2), arm, look.skin, M(s * sh, 1.3, 0));
     add(capsule(0.042, 0.2), fore, look.skin, M(s * sh, 1.02, 0));
     add(sphere(), fore, look.skin, M(s * sh, 0.84, 0.01, 0.03, 0.07, 0.048)); // tapak tangan
-    add(capsule(0.012, 0.03), fore, look.skin, M(s * (sh - 0.035), 0.87, 0.03, 1, 1, 1, 0.3, 0, s * 0.4)); // ibu jari
+    if (fine) add(capsule(0.012, 0.03), fore, look.skin, M(s * (sh - 0.035), 0.87, 0.03, 1, 1, 1, 0.3, 0, s * 0.4)); // ibu jari
   }
 
   // ---- Kaki ----
@@ -130,8 +138,29 @@ export function buildHumanoid(look: Look = DEFAULT_LOOK, detail = 1): Humanoid {
     add(capsule(fem ? 0.078 : 0.075, 0.3), leg, look.pants, M(x, 0.67, 0));
     add(capsule(0.058, 0.32), shin, look.pants, M(x, 0.26, 0));
     add(capsule(0.046, 0.15), shin, look.shoes, M(x, 0.05, 0.045, 1, 0.85, 1, Math.PI / 2));
-    add(new THREE.BoxGeometry(0.095, 0.02, 0.25), shin, '#3a3a3a', M(x, 0.012, 0.045));
+    if (fine) add(new THREE.BoxGeometry(0.095, 0.02, 0.25), shin, '#3a3a3a', M(x, 0.012, 0.045));
   }
+  return parts;
+}
+
+export function buildHumanoid(look: Look = DEFAULT_LOOK, detail = 1): Humanoid {
+  const sh = jointPivots(look.body).sh;
+  const parts = humanoidParts(look, detail).map(({ geo, bone, color }) => {
+    const n = geo.getAttribute('position').count;
+    const c = new THREE.Color(color);
+    const colors = new Float32Array(n * 3);
+    const si = new Uint16Array(n * 4);
+    const sw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+      si[i * 4] = bone;
+      sw[i * 4] = 1;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    return geo;
+  });
 
   const geo = mergeGeometries(parts, false)!;
   geo.computeBoundingSphere();

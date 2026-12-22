@@ -137,6 +137,10 @@ export class VehicleSystem {
   private hornDown = false;
   readonly ray: RayFn;
   simTime = 0;
+  /** Diisi oleh NpcSystem: jarak pejalan kaki di hadapan sinar */
+  pedProbe: ((o: THREE.Vector3, d: THREE.Vector3, max: number) => number | null) | null = null;
+  /** Dipanggil bila pemain membunyikan hon */
+  onHorn: ((v: Vehicle) => void) | null = null;
 
   constructor(private physics: Physics, scene: THREE.Scene, preset: Preset, private player: Player, private sfx: Sfx, private events: EventBus) {
     this.renderer = new VehicleRenderer(40, preset.id === 'tinggi' || preset.id === 'ultra');
@@ -147,8 +151,11 @@ export class VehicleSystem {
     this.ray = (o, d, max, self) => {
       const hit = physics.world.castRay(new R.Ray(o, d), max, true, undefined, undefined, undefined, self.body,
         (c) => this.colliderSet.has(c.handle) || c.handle === player.collider.handle);
-      if (!hit) return null;
-      return (hit as unknown as { timeOfImpact?: number; toi?: number }).timeOfImpact ?? (hit as unknown as { toi: number }).toi;
+      let t: number | null = hit ? ((hit as unknown as { timeOfImpact?: number; toi?: number }).timeOfImpact ?? (hit as unknown as { toi: number }).toi) : null;
+      // pejalan kaki (tiada badan fizik) - trafik berhenti untuk mereka
+      const ped = this.pedProbe?.(o, d, max) ?? null;
+      if (ped !== null && (t === null || ped < t)) t = ped;
+      return t;
     };
     for (let i = 0; i < 3; i++) {
       const h = buildHumanoid(randomLook(this.rng));
@@ -306,7 +313,11 @@ export class VehicleSystem {
       if (input.wasPressed('KeyF')) this.tryExit();
       if (input.wasPressed('KeyL')) v.lightsOn = !v.lightsOn;
       const horn = input.down('KeyH');
-      if (horn !== this.hornDown) { this.hornDown = horn; this.sfx.setHorn(horn); }
+      if (horn !== this.hornDown) {
+        this.hornDown = horn;
+        this.sfx.setHorn(horn);
+        if (horn) this.onHorn?.(v);
+      }
     }
     if (this.state !== 'driving' && this.hornDown) { this.hornDown = false; this.sfx.setHorn(false); }
 
