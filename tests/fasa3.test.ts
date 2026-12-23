@@ -3,7 +3,7 @@ import { GameClock, sunAngles, moonAngles, nightFactor, crowdDensity, formatHour
 import { WeatherSim, WEATHER_KINDS, WEATHER_PARAMS } from '../src/world/weather';
 import { buildPathGraph, largestComponent } from '../src/npc/paths';
 import { groundHeight, CURB_H, PROMENADE, BEACH } from '../src/world/layout';
-import { humanoidParts, DEFAULT_LOOK } from '../src/characters/humanoid';
+import { humanoidParts, DEFAULT_LOOK, setCharStyle } from '../src/characters/humanoid';
 
 describe('jam permainan', () => {
   it('1 minit sebenar = 1 jam, berpusing selepas 24 jam', () => {
@@ -103,11 +103,15 @@ describe('ketinggian tanah', () => {
 });
 
 describe('watak orang ramai', () => {
-  it('versi jauh jauh lebih ringan daripada versi dekat', () => {
+  it('versi jauh lebih ringan daripada versi dekat (gaya licin & blok)', () => {
     const count = (d: number) => humanoidParts(DEFAULT_LOOK, d).reduce((s, p) => s + p.geo.getAttribute('position').count, 0);
-    const near = count(1), far = count(0);
-    expect(far).toBeLessThan(near * 0.5);
-    expect(near).toBeLessThan(20000);
+    setCharStyle('licin');
+    expect(count(0)).toBeLessThan(count(1) * 0.5);
+    expect(count(1)).toBeLessThan(20000);
+    setCharStyle('blok');
+    // gaya blok memang sangat ringan: semua kotak
+    expect(count(0)).toBeLessThan(count(1));
+    expect(count(1)).toBeLessThan(2000);
   });
   it('setiap bahagian ada peranan warna', () => {
     const roles = new Set(humanoidParts(DEFAULT_LOOK, 1).map((p) => p.role));

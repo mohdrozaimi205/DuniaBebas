@@ -4,6 +4,42 @@ Kemaskini terakhir: 22 Disember 2026
 
 ## Status: FASA 4 siap, menunggu "teruskan" daripada Abang Mie
 
+### FASA 4.1 — Gaya watak blok & dialog orang ramai (permintaan Abang Mie) ✅
+- **Gaya blok**:
+  - Semua watak dibina daripada kotak: pemain, 20 watak pilihan, orang ramai, pemandu dan pesakit tugas.
+  - Kepala kiub dengan mata, kening, mulut dan hidung kotak. Rambut pendek dan panjang, serta tudung, juga kotak.
+  - Uniform, topi, caping, jubah dan lambang superhero juga versi kotak.
+  - Reka bentuk dan perkadaran sendiri, warna rata. Tiada tekstur atau watak daripada game lain.
+- Menu **Gaya watak** baru: *Blok (kotak)* ialah lalai, atau *Licin (realistik)* untuk gaya lama. Bila ditukar, game dimuat semula.
+- **Dialog orang ramai** (`src/npc/speech.ts`): gelembung cakap putih di atas kepala, dengan panggilan (Abang, Kakak, Pak Cik, Mak Cik, Adik).
+  - Orang bersembang sendiri, dan ayatnya ikut waktu (pagi, tengah hari, petang, malam) dan cuaca (hujan, ribut, jerebu, cerah). Kanak-kanak ada ayat sendiri.
+  - Bila pemain dekat, orang menegur ikut watak pemain. Contoh: "Selamat petang, tuan." untuk polis, atau "Wah! Helang Merah!" untuk superhero.
+  - Reaksi:
+    - lari: "Tolong!" (gelembung merah)
+    - jatuh dan bangun: "Aduh!"
+    - nyaris dilanggar: "Woi! Perlahan sikit!"
+    - dihon: "Ya, ya, sabar!"
+    - nampak kuasa: "Wah, hebatnya!"
+  - Tekan **E** dekat seseorang untuk **sembang**: orang itu berhenti, pandang pemain dan bercakap. Ada juga petua game, contohnya "Kalau sesat, tekan M untuk tengok peta."
+  - Gelembung yang bertindih ditolak ke atas supaya semuanya boleh dibaca. Maksimum 6 gelembung pada satu masa. Gelembung pudar bila jauh (lebih 30 m).
+- Ujian:
+  - 59 ujian lulus. 8 ujian baru: semua bahagian ialah kotak, ketinggian, 11 tulang, 20 watak gaya blok, gaya licin masih ada, ayat dialog, tegur ikut watak, panggilan.
+  - Simulasi 10 minit: 228 ayat dipapar (~1 setiap 2.6 saat), elemen gelembung kekal 6, heap JS naik turun biasa.
+  - Sembang dengan E diuji: gesaan "E — sembang" muncul, orang berhenti (idle) dan menjawab.
+- Prestasi:
+  - Diukur dengan pengecas dipasang, GPU AMD terbina, panel browser yang sempit (resolusi lebih kecil daripada 1080p penuh), pandangan Persiaran Pantai.
+  - Segi tiga Sederhana turun daripada 457 ribu kepada 421 ribu kerana orang ramai kotak lebih ringan.
+
+  | Preset | Resolusi panel | Masa render | FPS (anggaran dari masa render) |
+  |---|---|---|---|
+  | Rendah | 603×720 | 3.8 ms | ~260 |
+  | Sederhana | 754×900 | 6.6 ms | ~150 |
+  | Tinggi | 905×1080 | 9.8 ms | ~100 |
+  | Ultra | 1142×1362 | 13.7 ms | ~73 |
+
+  - Laptop D belum diuji.
+- Had: dialog ialah teks sahaja. Suara sebenar dirancang untuk FASA 6. NPC belum menjawab soalan pilihan; satu ayat bagi setiap sembang.
+
 ### FASA 4 — Watak: orang awam, beruniform, superhero & kuasa ✅
 - **Skrin PILIH WATAK** (butang di menu utama, `src/ui/charselect.ts`):
   - Pratonton 3D berpusing (seret dengan tetikus untuk pusing).

@@ -24,6 +24,8 @@ FASA 4 juga tidak menggunakan fail aset luar:
 - Semua 20 watak, uniform, lencana, kostum superhero (Helang Merah, Kilat Bayu, Gagah Besi, Petir Senja, Puteri Minda, Perisai Nur), kenderaan perkhidmatan dan kesan kuasa dijana dengan kod. Semua nama dan rupa adalah rekaan asli: tiada superhero, agensi atau logo sebenar.
 - Bunyi siren, petir, perisai dan pancutan air dijana terus dengan Web Audio API.
 
+FASA 4.1: gaya watak blok dijana dengan kod (kotak berwarna, tiada tekstur atau aset daripada game lain). Semua ayat dialog orang ramai ditulis asli.
+
 Semua nama tempat, kedai, bendera dan mercu tanda ialah rekaan asli.
 
 Aset CC0 yang ditambah kemudian (Kenney, Quaternius, Poly Haven, ambientCG) akan direkodkan di sini berserta pautan dan lesen.

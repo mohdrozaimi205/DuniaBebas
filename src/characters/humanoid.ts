@@ -82,6 +82,7 @@ export function jointPivots(body: Look['body']) {
  * Bahagian badan. detail 0 = versi ringan untuk NPC jauh (kurang segi tiga, tiada mata/telinga/jari).
  */
 export function humanoidParts(look: Look, detail = 1): BodyPart[] {
+  if (STYLE === 'blok') return blokParts(look, detail);
   const fem = look.body === 'perempuan';
   const sh = fem ? 0.175 : 0.2; // separuh lebar bahu
   // 1 = pemain (penuh), 0.5 = NPC dekat, 0 = NPC jauh
@@ -299,6 +300,201 @@ function addOutfit(
     for (const s of [-1, 1]) add(sphere(8), B.spine, o.emblem?.[0] ?? '#f4c430', M(s * 0.14, 1.47, 0.03, 0.022, 0.022, 0.012));
   }
 }
+// =====================================================================================
+// GAYA BLOK (voxel): semua watak dibina daripada kotak. Reka bentuk & perkadaran sendiri
+// (kepala kiub besar, badan & anggota segi empat), warna rata. Bukan salinan mana-mana game.
+// =====================================================================================
+
+export type CharStyle = 'blok' | 'licin';
+let STYLE: CharStyle = 'blok';
+/** Tukar gaya watak untuk binaan seterusnya (perlu bina semula watak sedia ada). */
+export function setCharStyle(s: CharStyle): void { STYLE = s; }
+export function getCharStyle(): CharStyle { return STYLE; }
+
+function blokParts(look: Look, detail: number): BodyPart[] {
+  const fem = look.body === 'perempuan';
+  const sh = fem ? 0.175 : 0.2;
+  const fine = detail >= 0.5;
+  const full = detail >= 1;
+  const parts: BodyPart[] = [];
+  const o: Outfit = look.outfit ?? {};
+  const roleOf = (c: string): PartRole =>
+    c === look.skin ? 'skin' : c === look.shirt ? 'shirt' : c === look.pants ? 'pants' : c === look.shoes ? 'shoes' : c === look.hair ? 'hair' : 'fixed';
+  /** kotak: lebar, tinggi, dalam, pusat x/y/z, tulang, warna, putaran z/x/y */
+  const bx = (w: number, h: number, d: number, x: number, y: number, z: number, bone: B, color: string, rz = 0, rx = 0, ry = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    if (rz || rx || ry) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)));
+    g.translate(x, y, z);
+    g.deleteAttribute('uv');
+    parts.push({ geo: g, bone, role: roleOf(color), color });
+  };
+  // ---- ukuran asas ----
+  const TW = fem ? 0.25 : 0.3; // lebar badan
+  const TD = fem ? 0.2 : 0.22; // dalam badan
+  const FZ = TD / 2; // muka depan badan
+  const AW = fem ? 0.09 : 0.1; // lebar lengan
+  const LW = fem ? 0.12 : 0.135; // lebar kaki
+  const LX = fem ? 0.065 : 0.075;
+  const HS = 0.28; // saiz kepala
+  const HY = 1.55 + HS / 2; // pusat kepala
+  const HZ = 0.01;
+  const HF = HZ + HS / 2; // muka depan kepala
+
+  // ---- badan ----
+  bx(TW, 0.57, TD, 0, 1.235, 0, B.spine, look.shirt);
+  bx(TW, 0.1, TD - 0.01, 0, 0.93, 0, B.hips, look.pants);
+  bx(0.1, 0.05, 0.1, 0, 1.535, 0, B.head, look.skin); // leher
+  // ---- kepala & muka ----
+  bx(HS, HS, HS, 0, HY, HZ, B.head, look.skin);
+  const eyeY = HY + 0.005;
+  if (fine) {
+    for (const s of [-1, 1]) {
+      bx(0.06, 0.04, 0.012, s * 0.06, eyeY, HF + 0.004, B.head, '#f4f4f4'); // putih mata
+      bx(0.03, 0.04, 0.014, s * 0.045, eyeY, HF + 0.006, B.head, '#1d1510'); // anak mata
+      bx(0.065, 0.016, 0.012, s * 0.06, eyeY + 0.04, HF + 0.004, B.head, look.hairStyle === 'tudung' ? '#2a1d14' : look.hair); // kening
+    }
+    bx(0.08, 0.016, 0.012, 0, HY - 0.075, HF + 0.004, B.head, '#8a4a3c'); // mulut
+    if (full) bx(0.04, 0.05, 0.03, 0, HY - 0.03, HF + 0.012, B.head, look.skin); // hidung
+  } else {
+    for (const s of [-1, 1]) bx(0.045, 0.04, 0.012, s * 0.055, eyeY, HF + 0.004, B.head, '#1d1510');
+  }
+  // ---- rambut / tudung ----
+  const hairTop = (c: string) => bx(HS + 0.02, 0.08, HS + 0.02, 0, HY + HS / 2 - 0.02, HZ, B.head, c);
+  if (look.hairStyle === 'pendek') {
+    hairTop(look.hair);
+    bx(HS + 0.02, 0.17, 0.04, 0, HY + 0.04, HZ - HS / 2 - 0.01, B.head, look.hair); // belakang
+    for (const s of [-1, 1]) bx(0.025, 0.09, HS * 0.75, s * (HS / 2 + 0.008), HY + 0.06, HZ - 0.03, B.head, look.hair); // tepi
+    if (fine) bx(HS + 0.02, 0.035, 0.03, 0, HY + HS / 2 - 0.05, HF + 0.008, B.head, look.hair); // jambul depan
+  } else if (look.hairStyle === 'panjang') {
+    hairTop(look.hair);
+    bx(HS + 0.04, 0.46, 0.06, 0, HY - 0.08, HZ - HS / 2 - 0.02, B.head, look.hair); // panjang ke bahu
+    for (const s of [-1, 1]) bx(0.03, 0.26, HS * 0.8, s * (HS / 2 + 0.01), HY - 0.01, HZ - 0.02, B.head, look.hair);
+    if (fine) bx(HS + 0.02, 0.05, 0.03, 0, HY + HS / 2 - 0.055, HF + 0.008, B.head, look.hair);
+  } else if (look.hairStyle === 'tudung') {
+    const T = HS + 0.04;
+    bx(T, 0.06, T, 0, HY + HS / 2 + 0.01, HZ, B.head, look.hair); // atas
+    bx(T, T + 0.02, 0.04, 0, HY - 0.005, HZ - HS / 2 - 0.02, B.head, look.hair); // belakang
+    for (const s of [-1, 1]) bx(0.03, T + 0.02, T, s * (HS / 2 + 0.015), HY - 0.005, HZ, B.head, look.hair); // tepi
+    bx(T, 0.035, 0.03, 0, HY + HS / 2 - 0.02, HF + 0.01, B.head, look.hair); // bingkai dahi
+    bx(T, 0.05, 0.04, 0, 1.56, HF - 0.005, B.head, look.hair); // bawah dagu
+    bx(TW + 0.06, 0.16, TD + 0.06, 0, 1.47, 0, B.spine, look.hair); // labuh ke bahu
+  }
+  // ---- lengan ----
+  const longSl = o.sleeves === 'panjang';
+  const hand = o.gloves ?? look.skin;
+  for (const s of [-1, 1] as const) {
+    const L = s < 0;
+    const arm = L ? B.armL : B.armR, fore = L ? B.foreL : B.foreR;
+    const x = s * sh;
+    if (longSl) bx(AW, 0.36, AW, x, 1.34, 0, arm, look.shirt);
+    else {
+      bx(AW + 0.012, 0.2, AW + 0.012, x, 1.42, 0, arm, look.shirt); // lengan baju pendek
+      bx(AW, 0.17, AW, x, 1.245, 0, arm, look.skin);
+    }
+    bx(AW, 0.3, AW, x, 1.01, 0, fore, longSl ? look.shirt : look.skin);
+    bx(AW - 0.005, 0.07, AW - 0.005, x, 0.825, 0, fore, hand);
+    if (o.gloves) bx(AW + 0.014, 0.05, AW + 0.014, x, 0.885, 0, fore, o.gloves);
+    if (o.stripes && longSl) bx(AW + 0.012, 0.025, AW + 0.012, x, 1.0, 0, fore, o.stripes);
+  }
+  // ---- kaki ----
+  for (const s of [-1, 1] as const) {
+    const L = s < 0;
+    const leg = L ? B.legL : B.legR, shin = L ? B.shinL : B.shinR;
+    const x = s * LX;
+    if (o.shorts) {
+      bx(LW + 0.01, 0.27, LW + 0.01, x, 0.755, 0, leg, look.pants);
+      bx(LW, 0.15, LW, x, 0.545, 0, leg, look.skin);
+    } else bx(LW, 0.42, LW, x, 0.68, 0, leg, look.pants);
+    bx(LW - 0.005, 0.41, LW - 0.005, x, 0.265, 0, shin, o.shorts ? look.skin : look.pants);
+    if (o.boots) bx(LW + 0.012, 0.26, LW + 0.012, x, 0.18, 0, shin, o.boots);
+    if (o.stripes) bx(LW + 0.018, 0.03, LW + 0.018, x, o.boots ? 0.27 : 0.3, 0, shin, o.stripes);
+    bx(LW + 0.01, 0.07, LW + 0.07, x, 0.035, 0.03, shin, o.boots ?? look.shoes);
+  }
+  if (look.outfit) blokOutfit(look, o, bx, { TW, TD, FZ, HS, HY, HZ, HF, fem });
+  return parts;
+}
+
+type BxFn = (w: number, h: number, d: number, x: number, y: number, z: number, bone: B, color: string, rz?: number, rx?: number, ry?: number) => void;
+
+/** Pakaian & aksesori versi kotak. */
+function blokOutfit(look: Look, o: Outfit, bx: BxFn, k: { TW: number; TD: number; FZ: number; HS: number; HY: number; HZ: number; HF: number; fem: boolean }): void {
+  const { TW, TD, FZ, HS, HY, HZ, HF } = k;
+  const top = HY + HS / 2; // atas kepala
+  const tud = look.hairStyle === 'tudung';
+  const big = tud ? 0.05 : look.hairStyle === 'botak' ? 0 : 0.025; // topi lebih besar di atas rambut/tudung
+  const W = HS + big;
+  const hc = o.hatColor ?? '#222222';
+  const T0 = top + (tud ? 0.03 : look.hairStyle === 'botak' ? 0 : 0.015);
+  // ---- topi ----
+  if (o.hat === 'cap') {
+    bx(W + 0.01, 0.08, W + 0.01, 0, T0 + 0.03, HZ, B.head, hc);
+    bx(W * 0.75, 0.02, 0.14, 0, T0 - 0.005, HF + 0.07, B.head, hc);
+  } else if (o.hat === 'peak') {
+    bx(W + 0.06, 0.08, W + 0.06, 0, T0 + 0.06, HZ, B.head, hc);
+    bx(W + 0.015, 0.05, W + 0.015, 0, T0 + 0.005, HZ, B.head, '#111111');
+    bx(W * 0.75, 0.018, 0.1, 0, T0 - 0.015, HF + 0.055, B.head, '#111111', 0, 0.2);
+    if (o.badge) bx(0.05, 0.05, 0.012, 0, T0 + 0.06, HZ + (W + 0.06) / 2 + 0.006, B.head, o.badge);
+  } else if (o.hat === 'helmet') {
+    bx(W + 0.06, 0.13, W + 0.08, 0, T0 + 0.04, HZ - 0.01, B.head, hc);
+    bx(W + 0.14, 0.025, W + 0.18, 0, T0 - 0.03, HZ - 0.04, B.head, hc);
+    bx(0.09, 0.07, 0.014, 0, T0 + 0.04, HZ + (W + 0.08) / 2 - 0.004, B.head, '#f6e05e');
+  } else if (o.hat === 'beret') {
+    bx(W + 0.04, 0.05, W + 0.04, -0.015, T0 + 0.02, HZ, B.head, hc, 0.14);
+    bx(0.035, 0.04, 0.012, 0.07, T0 + 0.01, HZ + (W + 0.04) / 2 + 0.004, B.head, '#e0b84a');
+  } else if (o.hat === 'caping') {
+    bx(0.6, 0.035, 0.6, 0, T0 + 0.02, HZ, B.head, hc);
+    bx(0.4, 0.05, 0.4, 0, T0 + 0.06, HZ, B.head, hc);
+    bx(0.2, 0.05, 0.2, 0, T0 + 0.11, HZ, B.head, hc);
+  } else if (o.hat === 'sunhat') {
+    bx(W + 0.02, 0.09, W + 0.02, 0, T0 + 0.05, HZ, B.head, hc);
+    bx(W + 0.03, 0.03, W + 0.03, 0, T0 + 0.02, HZ, B.head, '#7a5c3a');
+    bx(0.52, 0.018, 0.52, 0, T0, HZ, B.head, hc);
+  }
+  // ---- muka ----
+  if (o.mask) {
+    bx(HS + 0.012, 0.08, HS + 0.012, 0, HY + 0.008, HZ, B.head, o.mask);
+    for (const s of [-1, 1]) bx(0.065, 0.032, 0.012, s * 0.058, HY + 0.008, HF + 0.012, B.head, '#f5f9ff');
+  }
+  if (o.glasses) {
+    for (const s of [-1, 1]) bx(0.08, 0.055, 0.012, s * 0.06, HY + 0.005, HF + 0.014, B.head, o.glasses);
+    bx(0.04, 0.012, 0.012, 0, HY + 0.02, HF + 0.014, B.head, o.glasses);
+  }
+  // ---- badan ----
+  if (o.collar) bx(0.18, 0.04, 0.15, 0, 1.53, 0, B.spine, o.collar);
+  if (o.tie) {
+    bx(0.045, 0.24, 0.012, 0, 1.36, FZ + 0.006, B.spine, o.tie);
+    bx(0.05, 0.04, 0.016, 0, 1.49, FZ + 0.008, B.spine, o.tie);
+  }
+  if (o.stripes) for (const y of [1.15, 1.3]) bx(TW + 0.012, 0.03, TD + 0.012, 0, y, 0, B.spine, o.stripes);
+  if (o.belt) {
+    bx(TW + 0.012, 0.045, TD + 0.012, 0, 0.975, 0, B.hips, o.belt);
+    bx(0.06, 0.04, 0.012, 0, 0.975, TD / 2 + 0.01, B.hips, '#c9c2b8');
+  }
+  if (o.badge) bx(0.05, 0.05, 0.012, 0.075, 1.38, FZ + 0.006, B.spine, o.badge);
+  if (o.emblem) {
+    bx(0.14, 0.14, 0.012, 0, 1.33, FZ + 0.006, B.spine, o.emblem[0]);
+    bx(0.07, 0.07, 0.016, 0, 1.33, FZ + 0.01, B.spine, o.emblem[1], Math.PI / 4);
+  }
+  if (o.apron) {
+    bx(TW - 0.04, 0.38, 0.014, 0, 1.2, FZ + 0.008, B.spine, o.apron);
+    bx(TW - 0.02, 0.3, 0.014, 0, 0.8, TD / 2 + 0.01, B.hips, o.apron);
+  }
+  if (o.camera) {
+    bx(0.12, 0.08, 0.06, 0, 1.13, FZ + 0.035, B.spine, '#1c1c1c');
+    bx(0.05, 0.05, 0.04, 0, 1.13, FZ + 0.08, B.spine, '#3a3a3a');
+  }
+  if (o.backpack === 'beg') bx(0.24, 0.32, 0.12, 0, 1.27, -FZ - 0.06, B.spine, o.packColor ?? '#c0392b');
+  else if (o.backpack === 'kotak') {
+    bx(0.42, 0.4, 0.36, 0, 1.3, -FZ - 0.18, B.spine, o.packColor ?? '#ff4d6d');
+    bx(0.43, 0.05, 0.37, 0, 1.36, -FZ - 0.18, B.spine, '#ffffff');
+  }
+  if (o.cape) {
+    // jubah: kepingan rata (dua muka) dari bahu, condong sedikit ke belakang
+    bx(TW + 0.14, 0.92, 0.02, 0, 1.03, -FZ - 0.06, B.spine, o.cape, 0, -0.1);
+    for (const s of [-1, 1]) bx(0.05, 0.05, 0.02, s * (TW / 2 - 0.02), 1.48, FZ + 0.008, B.spine, o.emblem?.[0] ?? '#f4c430');
+  }
+}
+
 export function buildHumanoid(look: Look = DEFAULT_LOOK, detail = 1): Humanoid {
   const sh = jointPivots(look.body).sh;
   const parts = humanoidParts(look, detail).map(({ geo, bone, color }) => {

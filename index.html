@@ -22,7 +22,7 @@
       <div class="bar"><i id="bar-health"></i></div>
       <div class="bar stamina"><i id="bar-stamina"></i></div>
     </div>
-    <div id="hud-hint">WASD gerak · Shift lari · Space lompat · F kenderaan · Q kuasa · J tugas · E tindakan · K panggil kenderaan · G siren · M peta · Esc menu</div>
+    <div id="hud-hint">WASD gerak · Shift lari · Space lompat · F kenderaan · Q kuasa · J tugas · E tindakan/sembang · K panggil kenderaan · G siren · M peta · Esc menu</div>
     <div id="power-hud" class="hidden">
       <div id="power-name"><span id="power-label">Kuasa</span><span id="power-state"></span></div>
       <div class="bar energy"><i id="bar-energy"></i></div>
@@ -53,7 +53,7 @@
   <div id="overlay">
     <div class="panel">
       <h1>DUNIA <span>BEBAS</span></h1>
-      <p class="tag">Seri Bayu, Malaysia · FASA 4</p>
+      <p class="tag">Seri Bayu, Malaysia · FASA 4.1</p>
       <div id="loading">Memuatkan bandar…</div>
       <div id="menu" class="hidden">
         <button id="btn-play" class="primary">MAIN</button>
@@ -70,6 +70,12 @@
               <option value="60">60</option>
               <option value="120">120</option>
               <option value="144">144</option>
+            </select>
+          </label>
+          <label>Gaya watak
+            <select id="sel-style">
+              <option value="blok">Blok (kotak)</option>
+              <option value="licin">Licin (realistik)</option>
             </select>
           </label>
           <div class="two">

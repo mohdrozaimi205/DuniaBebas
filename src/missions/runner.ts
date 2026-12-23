@@ -258,6 +258,12 @@ export class MissionRunner {
     }
   }
 
+  /** Adakah tugas sedang perlukan kekunci E di tempat pemain berdiri? */
+  wantsE(p: THREE.Vector3): boolean {
+    const s = this.state?.current;
+    return !!s && s.kind === 'hold' && this.state!.inside(s, p.x, p.y, p.z);
+  }
+
   /** Penanda untuk peta mini. */
   blip(): { x: number; z: number } | null {
     const s = this.state?.current;

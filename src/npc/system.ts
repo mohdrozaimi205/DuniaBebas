@@ -18,9 +18,10 @@ import { CrowdRenderer, VARIANTS, type CrowdLook } from './crowd';
  * mereka sentiasa sempat mengelak / lari.
  */
 
-type State = 'walk' | 'wait' | 'idle' | 'sit' | 'flee' | 'down' | 'getup' | 'dodge';
+export type ShoutKind = 'flee' | 'hit' | 'getup' | 'dodge' | 'honk';
+export type State = 'walk' | 'wait' | 'idle' | 'sit' | 'flee' | 'down' | 'getup' | 'dodge';
 
-interface Npc {
+export interface Npc {
   active: boolean;
   x: number; z: number; y: number;
   heading: number;
@@ -72,7 +73,9 @@ export class NpcSystem {
   readonly renderer: CrowdRenderer;
   readonly nodes: PathNode[];
   private spawnable: number[];
-  private npcs: Npc[] = [];
+  readonly npcs: Npc[] = [];
+  /** Reaksi untuk gelembung dialog (dibaca & dikosongkan oleh Speech). */
+  readonly shouts: { a: Npc; kind: ShoutKind }[] = [];
   private rng = new Rng(9182);
   private maxCount: number;
   private drawDist: number;
@@ -225,6 +228,7 @@ export class NpcSystem {
       a.from = best;
       a.to = best;
     }
+    if (a.state !== 'flee') this.shout(a, 'flee');
     a.state = 'flee';
     a.timer = secs;
     a.fleeFrom.set(x, z);
@@ -393,7 +397,7 @@ export class NpcSystem {
           a.tiltV = 6;
         }
         a.timer -= dt;
-        if (a.timer <= 0 && a.y <= g + 0.01) { a.state = 'getup'; a.timer = 0.9; }
+        if (a.timer <= 0 && a.y <= g + 0.01) { a.state = 'getup'; a.timer = 0.9; this.shout(a, 'getup'); }
         a.phase += dt;
         return;
       }
@@ -537,6 +541,7 @@ export class NpcSystem {
       const k = Math.abs(sp);
       const side = Math.sign(lat) || 1;
       a.state = 'down';
+      this.shout(a, 'hit');
       a.vx = ux * sp * 0.55 + uz * side * 1.5;
       a.vz = uz * sp * 0.55 - ux * side * 1.5;
       a.vy = Math.min(5, 1.5 + k * 0.25);
@@ -560,6 +565,7 @@ export class NpcSystem {
       a.heading = Math.atan2(a.vx, a.vz);
       a.state = 'dodge';
       a.timer = 0.55;
+      this.shout(a, 'dodge');
     }
   }
 
@@ -585,6 +591,7 @@ export class NpcSystem {
       a.timer = 3.5 + Math.random() * 2;
       a.heading = Math.atan2(-ux, -uz);
       a.sit = 0;
+      this.shout(a, 'hit');
       n++;
     }
     this.panic(x, z, r * 2.5);
@@ -621,8 +628,21 @@ export class NpcSystem {
         a.heading = Math.atan2(a.vx, a.vz);
         a.state = 'dodge';
         a.timer = 0.6;
+        this.shout(a, 'honk');
       }
     }
+  }
+
+  private shout(a: Npc, kind: ShoutKind): void {
+    if (this.shouts.length < 24) this.shouts.push({ a, kind });
+  }
+
+  /** Orang berhenti & pandang (x,z) selama beberapa saat - untuk bersembang. */
+  face(a: Npc, x: number, z: number, secs: number): void {
+    if (!a.active || a.state === 'down' || a.state === 'getup' || a.state === 'flee') return;
+    if (a.state === 'sit') return; // yang duduk kekal di kerusi
+    a.heading = Math.atan2(x - a.x, z - a.z);
+    a.state = 'idle'; a.timer = secs; a.speed = 0;
   }
 
   /** Kumpul instance untuk dilukis. */

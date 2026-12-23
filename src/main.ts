@@ -25,9 +25,11 @@ import { ROLE_BY_ID, lookFor, sanitizeChoice, type CharacterChoice } from './cha
 import { PowerSystem } from './powers/powers';
 import { MissionRunner } from './missions/runner';
 import { CharSelect } from './ui/charselect';
+import { Speech } from './npc/speech';
+import { setCharStyle, type CharStyle } from './characters/humanoid';
 
 // ---------- Tetapan tersimpan ----------
-interface Settings { preset?: PresetId; cap: number; dynres: boolean; showFps: boolean; sens: number; time: TimeMode; weather: WeatherKind | 'auto'; character?: CharacterChoice }
+interface Settings { preset?: PresetId; cap: number; dynres: boolean; showFps: boolean; sens: number; time: TimeMode; weather: WeatherKind | 'auto'; character?: CharacterChoice; style?: CharStyle }
 const KEY = 'duniabebas.settings.v1';
 function loadSettings(): Settings {
   const def: Settings = { cap: 0, dynres: true, showFps: false, sens: 1, time: 'kitaran', weather: 'auto' };
@@ -38,6 +40,8 @@ function loadSettings(): Settings {
   }
 }
 const settings = loadSettings();
+// gaya watak mesti ditetapkan sebelum sebarang watak/orang ramai dibina
+setCharStyle(settings.style === 'licin' ? 'licin' : 'blok');
 const saveSettings = () => localStorage.setItem(KEY, JSON.stringify(settings));
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -90,6 +94,12 @@ async function boot(): Promise<void> {
   const powers = new PowerSystem(scene, physics, player, vehicles, npcs, sfx, sky, camera);
   const missions = new MissionRunner(scene, player, vehicles, powers, sfx, events);
   const charsel = new CharSelect();
+  const speech = new Speech(npcs);
+  {
+    const prevUse = powers.onUse;
+    powers.onUse = (id, x, z) => { prevUse?.(id, x, z); speech.powerSeen(x, z); };
+  }
+  let chatPrompt = '';
   /** Guna watak: rupa, kuasa, tugas & kenderaan sendiri. */
   const applyCharacter = (c: CharacterChoice, announce: boolean) => {
     choice = c;
@@ -184,6 +194,13 @@ async function boot(): Promise<void> {
   };
   $('btn-reload').onclick = () => location.reload();
   $('btn-char').onclick = () => charsel.open(choice, (c) => applyCharacter(c, true));
+  const selStyle = $<HTMLSelectElement>('sel-style');
+  selStyle.value = settings.style === 'licin' ? 'licin' : 'blok';
+  selStyle.onchange = () => {
+    settings.style = selStyle.value as CharStyle;
+    saveSettings();
+    location.reload(); // semua watak & orang ramai dibina semula
+  };
   const selTime = $<HTMLSelectElement>('sel-time');
   selTime.value = settings.time;
   selTime.onchange = () => {
@@ -326,6 +343,8 @@ async function boot(): Promise<void> {
     // ---- kuasa & tugas (sebelum input.endFrame supaya tekanan kekunci dibaca) ----
     powers.update(dt, playing ? input : null, vehicles.state === 'foot');
     missions.update(dt, playing ? input : null, playing, camera.position);
+    chatPrompt = speech.update(dt, camera, player.renderPos, { hour: clock.hour, weather: weather.kind, role: ROLE_BY_ID[choice.role] },
+      playing ? input : null, playing && vehicles.state === 'foot' && !missions.wantsE(player.renderPos));
     if (playing && input.wasPressed('KeyK')) {
       const role = ROLE_BY_ID[choice.role];
       if (!role.vehicle) events.emit('subtitle', { text: 'Watak ini tiada kenderaan sendiri.', seconds: 2 });
@@ -427,8 +446,9 @@ async function boot(): Promise<void> {
         vehName.textContent = vh.name + (vh.lights ? ' · lampu' : '');
         vehBar.style.width = `${vh.health}%`;
       }
-      promptEl.classList.toggle('hidden', !vh.prompt);
-      promptEl.textContent = vh.prompt;
+      const pr = vh.prompt || chatPrompt;
+      promptEl.classList.toggle('hidden', !pr);
+      promptEl.textContent = pr;
       healthBar.style.width = `${player.health}%`;
       staminaBar.style.width = `${player.stamina}%`;
       locEl.textContent = zoneName(player.renderPos.x, player.renderPos.z);
@@ -505,6 +525,7 @@ async function boot(): Promise<void> {
     gr,
     applyPreset: (id: PresetId) => applyPreset(PRESETS[id]),
     powers,
+    speech,
     missions,
     charsel,
     applyCharacter: (c: CharacterChoice) => applyCharacter(sanitizeChoice(c), true),
