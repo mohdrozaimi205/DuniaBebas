@@ -360,6 +360,8 @@ Setiap frame ~47 draw call. Segi tiga: ~134 ribu (Rendah) hingga ~240 ribu (Ting
 - Terbit automatik: `.github/workflows/deploy.yml`. Setiap push ke `main` akan jalankan ujian, build dan terbit ke Pages.
 - Git dan GitHub CLI dipasang di Laptop L. Repo guna `core.longpaths=true` sebab laluan folder panjang.
 
+- **Pembetulan (23 Dis 2026):** kaki watak nampak bersilang selepas turun motosikal/kereta. Punca: putaran sisi kaki dari pose tunggang tidak dikembalikan, dan arahnya terbalik. Kini kaki lurus semula bila berdiri/berjalan, dan pose motosikal buka kaki ke luar. Ujian baharu: tests/kaki.test.ts (60/60 lulus).
+
 ## Seterusnya
 1. Abang Mie cuba PILIH WATAK di Laptop L (dengan pengecas, Chrome, GPU NVIDIA) dan Laptop D, kemudian laporkan FPS (F3).
 2. FASA 5: jenayah. Tahap dikehendaki, polis mengejar, sekatan jalan, penjara/hospital, alat (kekunci 1–4).

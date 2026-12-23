@@ -565,6 +565,8 @@ export class HumanAnimator {
     const to = (b: THREE.Bone, axis: 'x' | 'y' | 'z', v: number) => {
       b.rotation[axis] += (v - b.rotation[axis]) * a;
     };
+    // kembalikan kaki ke arah lurus (pose motosikal/kereta/terbang ada putaran sisi)
+    to(r.legL, 'z', 0); to(r.legR, 'z', 0);
     if (!grounded) {
       to(r.legL, 'x', -0.7); to(r.shinL, 'x', 1.0);
       to(r.legR, 'x', 0.25); to(r.shinR, 'x', 0.35);
@@ -613,7 +615,7 @@ export class HumanAnimator {
       to(r.armL, 'z', -0.25 + fast * 0.15); to(r.armR, 'z', 0.35 - fast * 0.2);
       to(r.foreL, 'x', -0.2 + fast * 0.15); to(r.foreR, 'x', -0.6 + fast * 0.3);
       to(r.legL, 'x', 0.1 + sw); to(r.legR, 'x', 0.05 - sw);
-      to(r.legL, 'z', 0.03); to(r.legR, 'z', -0.03);
+      to(r.legL, 'z', 0); to(r.legR, 'z', 0);
       to(r.shinL, 'x', 0.25 - fast * 0.15); to(r.shinR, 'x', 0.35 - fast * 0.15);
       to(r.spine, 'x', 0); to(r.spine, 'y', 0); to(r.hips, 'y', 0); to(r.head, 'x', -fast * 0.9);
       r.hips.position.y = HIP_Y;
@@ -624,6 +626,7 @@ export class HumanAnimator {
       to(r.armR, 'x', -1.2 - hit * 0.5); to(r.foreR, 'x', -1.4 + hit * 1.2);
       to(r.armL, 'x', -0.3); to(r.foreL, 'x', -0.9);
       to(r.legL, 'x', -0.2); to(r.legR, 'x', 0.2);
+      to(r.legL, 'z', 0); to(r.legR, 'z', 0);
       to(r.shinL, 'x', 0.15); to(r.shinR, 'x', 0.15);
       to(r.spine, 'y', -0.35); to(r.spine, 'x', 0.15);
       r.hips.position.y = HIP_Y - 0.03;
@@ -631,7 +634,7 @@ export class HumanAnimator {
     }
     const ride = kind === 'ride';
     to(r.legL, 'x', ride ? -1.2 : -1.45); to(r.legR, 'x', ride ? -1.2 : -1.45);
-    to(r.legL, 'z', ride ? 0.25 : 0.06); to(r.legR, 'z', ride ? -0.25 : -0.06);
+    to(r.legL, 'z', ride ? -0.25 : -0.06); to(r.legR, 'z', ride ? 0.25 : 0.06);
     to(r.shinL, 'x', ride ? 1.6 : 1.35); to(r.shinR, 'x', ride ? 1.6 : 1.35);
     to(r.armL, 'x', ride ? -1.05 : -0.85); to(r.armR, 'x', ride ? -1.05 : -0.85);
     to(r.armL, 'z', ride ? -0.25 : -0.15); to(r.armR, 'z', ride ? 0.25 : 0.15);
