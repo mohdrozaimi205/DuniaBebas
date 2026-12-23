@@ -190,10 +190,19 @@ export const SIGNS: { text: string; sub: string; bg: string; fg: string }[] = [
   { text: 'HOTEL BAYU INN', sub: 'BILIK MURAH • WIFI', bg: '#123a5c', fg: '#9ee6ff' },
   { text: 'KEDAI KOMPUTER CEKAP', sub: 'LAPTOP • PRINTER', bg: '#0b0b0b', fg: '#33ff99' },
   { text: 'BAKERI SEGAR', sub: 'KEK • ROTI • PASTRI', bg: '#f2b8c6', fg: '#5a1a2a' },
+  // tempat khas FASA 5 (nama rekaan): tidak dipilih secara rawak
+  { text: 'BANK SERI BAYU', sub: 'SIMPANAN • PINJAMAN • ATM', bg: '#0f4c3a', fg: '#f2d16b' },
+  { text: 'BALAI POLIS SERI BAYU', sub: 'BERKHIDMAT 24 JAM', bg: '#14285a', fg: '#ffffff' },
+  { text: 'BUTIK GAYA', sub: 'BAJU • SELUAR • TUKAR GAYA', bg: '#6a1b9a', fg: '#ffe1ff' },
+  { text: 'PASAR MINI 99', sub: 'BARANG HARIAN', bg: '#e65100', fg: '#ffffff' },
 ];
+/** Bilangan baris atlas papan tanda (2 lajur). */
+export const SIGN_ROWS = 10;
+/** Indeks papan tanda tempat khas */
+export const SIGN_ID = { mamak: 0, klinik: 8, bank: 16, balai: 17, butik: 18 } as const;
 
 export function makeSignAtlas(): THREE.CanvasTexture {
-  const W = 1024, H = 1024, cw = 512, ch = 128;
+  const W = 1024, H = 128 * SIGN_ROWS, cw = 512, ch = 128;
   const [c, g] = canvas(W, H);
   SIGNS.forEach((s, i) => {
     const x = (i % 2) * cw, y = Math.floor(i / 2) * ch;

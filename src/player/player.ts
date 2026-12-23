@@ -42,6 +42,7 @@ export class Player {
   seated = false;
   private animator: HumanAnimator;
   private human: ReturnType<typeof buildHumanoid>;
+  private currentLook: Look;
   private blob: THREE.Mesh;
   // ---- kuasa superhero (diset oleh PowerSystem) ----
   flying = false;
@@ -67,6 +68,7 @@ export class Player {
     this.prev.copy(this.curr);
     this.renderPos.copy(this.curr);
 
+    this.currentLook = look;
     this.human = buildHumanoid(look);
     this.model.add(this.human.mesh);
     this.animator = new HumanAnimator(this.human.rig);
@@ -90,6 +92,7 @@ export class Player {
 
   /** Tukar rupa watak (pilih watak semasa bermain). */
   setLook(look: Look): void {
+    this.currentLook = look;
     this.model.remove(this.human.mesh);
     this.human.mesh.geometry.dispose();
     (this.human.mesh.material as THREE.Material).dispose();
@@ -227,6 +230,17 @@ export class Player {
   }
 
   onRescued: (() => void) | null = null;
+
+  /** saat sejak kali terakhir tercedera */
+  sinceHurt = 99;
+  /** Cedera (gaya arked, tiada darah). Nyawa 0 = pengsan & dibawa ke klinik (src/crime). */
+  hurt(amount: number): void {
+    if (amount <= 0) return;
+    this.health = Math.max(0, this.health - amount);
+    this.sinceHurt = 0;
+  }
+  /** Rupa semasa (untuk topeng / tukar baju) */
+  get look(): Look { return this.currentLook; }
 
   /** Masuk/keluar kenderaan: matikan pelanggar kapsul semasa duduk. */
   setSeated(on: boolean): void {

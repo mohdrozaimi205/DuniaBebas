@@ -26,6 +26,8 @@ FASA 4 juga tidak menggunakan fail aset luar:
 
 FASA 4.1: gaya watak blok dijana dengan kod (kotak berwarna, tiada tekstur atau aset daripada game lain). Semua ayat dialog orang ramai ditulis asli.
 
+FASA 5: polis, van Unit Khas, helikopter, bank, balai, butik, bom asap dan bunyi siren, kipas dan gari dijana dengan kod. Tiada logo agensi atau bank sebenar; semua nama rekaan (Bank Seri Bayu, Balai Polis Seri Bayu, Butik Gaya).
+
 Semua nama tempat, kedai, bendera dan mercu tanda ialah rekaan asli.
 
 Aset CC0 yang ditambah kemudian (Kenney, Quaternius, Poly Haven, ambientCG) akan direkodkan di sini berserta pautan dan lesen.

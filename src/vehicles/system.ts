@@ -19,7 +19,9 @@ const PARKED_COUNT: Record<string, number> = { rendah: 10, sederhana: 14, tinggi
 const TRAFFIC_TYPES: [string, number][] = [['sedan', 3], ['hatch', 3], ['suv', 2], ['taxi', 2], ['pickup', 1], ['van', 1], ['kapcai', 1]];
 const PARKED_TYPES: [string, number][] = [['sedan', 3], ['hatch', 3], ['suv', 2], ['pickup', 1], ['van', 1], ['kapcai', 2]];
 
-type Role = 'traffic' | 'parked' | 'boat' | 'owned';
+type Role = 'traffic' | 'parked' | 'boat' | 'owned' | 'police';
+/** Pemandu luaran (cth polis mengejar) */
+export type ExternalDriver = (v: Vehicle, dt: number, time: number) => Controls;
 type EnterMode = 'open' | 'smash' | 'hotwire' | 'pull';
 
 const ENTER_DUR: Record<EnterMode, number> = { open: 0.6, smash: 1.5, hotwire: 1.7, pull: 1.4 };
@@ -145,6 +147,12 @@ export class VehicleSystem {
   private yieldUntil = new Map<Vehicle, number>();
   /** Dipanggil bila pemain membunyikan hon */
   onHorn: ((v: Vehicle) => void) | null = null;
+  /** pemandu luaran (polis) - diutamakan sebelum trafik */
+  readonly external = new Map<Vehicle, ExternalDriver>();
+  /** jarak penggera tambahan (cth bank dirompak) */
+  extraAlarm: (() => number | null) | null = null;
+  /** dipanggil bila pemain mula masuk kenderaan (untuk polis: tukar kenderaan) */
+  onEnter: ((v: Vehicle) => void) | null = null;
 
   constructor(private physics: Physics, scene: THREE.Scene, preset: Preset, private player: Player, private sfx: Sfx, private events: EventBus) {
     this.renderer = new VehicleRenderer(40, preset.id === 'tinggi' || preset.id === 'ultra');
@@ -255,7 +263,7 @@ export class VehicleSystem {
       v.lightsOn = true;
       v.locked = false;
       v.flooded = false;
-      this.roles.set(v, 'traffic');
+      this.roles.set(v, this.roles.get(v) === 'police' ? 'police' : 'traffic');
       this.traffic.set(v, new TrafficDriver(from, to, this.rng));
       return true;
     }
@@ -313,6 +321,90 @@ export class VehicleSystem {
   }
 
   isOwned(v: Vehicle): boolean { return this.roles.get(v) === 'owned'; }
+
+  // ---------------- API untuk polis (FASA 5) ----------------
+  get roadNodes(): RoadNode[] { return this.nodes; }
+
+  /** Tambah kenderaan perkhidmatan (polis/unit khas) di luar peta; letak dengan placeOnRoad. */
+  addService(specId: string): Vehicle {
+    const v = this.add(SPECS[specId], new THREE.Vector3(0, -60 - this.vehicles.length * 6, 0), 0, 'police', false);
+    v.driver = 'ai';
+    return v;
+  }
+
+  /**
+   * Letak kenderaan di lorong jalan antara minD..maxD dari (cx,cz). accept: penapis tambahan
+   * (cth jauh dari pandangan kamera). Pulangkan sisi jalan (from,to) atau null.
+   */
+  placeOnRoad(v: Vehicle, cx: number, cz: number, minD: number, maxD: number, accept?: (p: THREE.Vector3) => boolean): { from: number; to: number } | null {
+    const p = new THREE.Vector3();
+    for (let tries = 0; tries < 60; tries++) {
+      const from = this.rng.int(0, this.nodes.length - 1);
+      const A = this.nodes[from];
+      if (Math.hypot(A.x - cx, A.z - cz) > maxD + 95) continue;
+      const to = this.rng.pick(A.nb);
+      const B = this.nodes[to];
+      const len = Math.hypot(B.x - A.x, B.z - A.z);
+      lanePoint(A, B, this.rng.range(14, len - 18), p);
+      const d = Math.hypot(p.x - cx, p.z - cz);
+      if (d < minD || d > maxD) continue;
+      if (accept && !accept(p)) continue;
+      if (this.vehicles.some((o) => o !== v && o.currPos.distanceToSquared(p) < 9 * 9)) continue;
+      v.place(p, yawOf(B.x - A.x, B.z - A.z));
+      v.flooded = false;
+      v.body.wakeUp();
+      return { from, to };
+    }
+    return null;
+  }
+
+  /** Sisi jalan terdekat dengan kedudukan & arah kenderaan (untuk sambung meronda tanpa dialih). */
+  nearestEdge(v: Vehicle): { from: number; to: number } {
+    const P = v.currPos;
+    const f = v.forward(_v2);
+    let best = { from: 0, to: this.nodes[0].nb[0] }, bd = 1e9;
+    this.nodes.forEach((A, i) => {
+      for (const j of A.nb) {
+        const B = this.nodes[j];
+        const len = Math.hypot(B.x - A.x, B.z - A.z);
+        const dx = (B.x - A.x) / len, dz = (B.z - A.z) / len;
+        if (dx * f.x + dz * f.z < 0.3) continue;
+        const t = (P.x - A.x) * dx + (P.z - A.z) * dz;
+        if (t < -4 || t > len + 4) continue;
+        const lat = Math.abs((P.x - A.x) * dz - (P.z - A.z) * dx);
+        if (lat < bd) { bd = lat; best = { from: i, to: j }; }
+      }
+    });
+    return best;
+  }
+
+  /** Sambung meronda sebagai trafik biasa (siren mati). */
+  toPatrol(v: Vehicle): void {
+    this.external.delete(v);
+    v.siren = false;
+    v.driver = 'ai';
+    const e = this.nearestEdge(v);
+    this.traffic.set(v, new TrafficDriver(e.from, e.to, this.rng));
+  }
+
+  /** Tetapkan pemandu luaran (null = tiada pemandu, kenderaan berhenti). */
+  setExternal(v: Vehicle, d: ExternalDriver | null): void {
+    this.traffic.delete(v);
+    if (d) { this.external.set(v, d); v.driver = 'ai'; } else { this.external.delete(v); v.driver = 'none'; }
+  }
+
+  /** Paksa pemain keluar (ditangkap / dibawa ke klinik). */
+  forceExit(): void {
+    if (this.enter) { this.halted.delete(this.enter.v); this.enter = null; this.state = 'foot'; }
+    const v = this.current;
+    if (!v) { this.state = 'foot'; return; }
+    v.driver = 'none';
+    v.engineOn = false;
+    v.siren = false;
+    this.current = null;
+    this.state = 'foot';
+    this.player.setSeated(false);
+  }
   // ---------------- Kemas kini fizik (60Hz) ----------------
   fixedUpdate(dt: number, input: Input | null): void {
     this.simTime += dt;
@@ -326,7 +418,11 @@ export class VehicleSystem {
           steer: (input.down('KeyA') || input.down('ArrowLeft') ? 1 : 0) - (input.down('KeyD') || input.down('ArrowRight') ? 1 : 0),
           handbrake: input.down('Space'),
         };
-      } else if (this.halted.has(v) || (this.yieldUntil.get(v) ?? 0) > time) {
+      } else if (this.halted.has(v)) {
+        c = { throttle: 0, brake: 0, steer: 0, handbrake: false, hold: true };
+      } else if (this.external.has(v)) {
+        c = this.external.get(v)!(v, dt, time);
+      } else if ((this.yieldUntil.get(v) ?? 0) > time) {
         c = { throttle: 0, brake: 0, steer: 0, handbrake: false, hold: true };
       } else {
         const d = this.traffic.get(v);
@@ -342,6 +438,8 @@ export class VehicleSystem {
     for (const v of this.vehicles) {
       const dmg = v.postPhysics();
       if (dmg > 0 && v.currPos.distanceTo(pp) < 50) this.sfx.crash(dmg);
+      // pemandu cedera sedikit dalam pelanggaran kuat (tiada darah)
+      if (v === this.current && dmg > 15 && v.kind !== 'boat') this.player.hurt((dmg - 15) * 0.4);
       if (v === this.current && dmg > 6) {
         // langgar kenderaan trafik berdekatan: pemandu marah (hon) + rekod untuk FASA 5
         for (const [o, d] of this.traffic) {
@@ -413,6 +511,8 @@ export class VehicleSystem {
         if (alarmDist === null || d < alarmDist) alarmDist = d;
       }
     }
+    const ex = this.extraAlarm?.() ?? null;
+    if (ex !== null && (alarmDist === null || ex < alarmDist)) alarmDist = ex;
     this.sfx.setAlarm(playing ? alarmDist : null);
 
     // bunyi enjin kenderaan pemain
@@ -481,6 +581,7 @@ export class VehicleSystem {
     const facing = Math.atan2(v.currPos.x - door.x, v.currPos.z - door.z);
     this.enter = { v, mode, t: 0, door, facing, fired: false };
     this.state = 'entering';
+    this.onEnter?.(v);
   }
 
   private updateEnter(dt: number): void {
@@ -508,6 +609,7 @@ export class VehicleSystem {
       } else if (e.mode === 'pull') {
         this.sfx.door();
         this.traffic.delete(v);
+        this.external.delete(v);
         this.halted.delete(v);
         this.spawnRunner(v);
         this.say(this.rng.pick(OWNER_LINES));
@@ -518,6 +620,7 @@ export class VehicleSystem {
       this.enter = null;
       this.halted.delete(v);
       this.traffic.delete(v);
+      this.external.delete(v);
       v.driver = 'player';
       v.locked = false;
       v.lightsOn = true;

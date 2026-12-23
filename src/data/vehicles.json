@@ -53,6 +53,12 @@
     "wheelRadius": 0.34, "wheelbase": 2.72, "track": 1.58, "seatHeight": 0.55,
     "colors": ["#1b2a4a"]
   },
+  "unitKhas": {
+    "label": "Unit Khas Polis", "kind": "car", "body": "van", "livery": "khas", "service": true,
+    "length": 5.0, "width": 1.98, "mass": 2400, "engine": 6400, "maxSpeed": 50, "brake": 36, "steer": 0.5,
+    "wheelRadius": 0.37, "wheelbase": 3.0, "track": 1.7, "seatHeight": 0.85,
+    "colors": ["#222831"]
+  },
   "ambulans": {
     "label": "Ambulans", "kind": "car", "body": "van", "livery": "ambulans", "service": true,
     "length": 5.2, "width": 2.0, "mass": 2300, "engine": 5600, "maxSpeed": 44, "brake": 36, "steer": 0.5,

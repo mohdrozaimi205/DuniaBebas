@@ -2,7 +2,116 @@
 
 Kemaskini terakhir: 22 Disember 2026
 
-## Status: FASA 4 siap, menunggu "teruskan" daripada Abang Mie
+## Status: FASA 5 siap, menunggu "teruskan" daripada Abang Mie
+
+### FASA 5 — Jenayah: polis, tahap dikehendaki & rompak bank ✅
+**Tahap dikehendaki 1–5 bintang** (`src/crime/wanted.ts`)
+- Setiap jenayah ada mata, dan bintang naik ikut jumlah mata. Jenayah yang dikira:
+  - curi kenderaan, rampas kenderaan, langgar pejalan kaki
+  - serang orang, serang polis, rempuh atau curi kereta polis
+  - serangan kuasa, rompak bank
+- Saksi:
+  - Polis nampak: bintang serta-merta.
+  - Orang awam nampak: mereka menelefon polis, bintang datang 3 saat kemudian (6 saat jika bertopeng).
+  - Tiada saksi: tiada bintang.
+  - Langgar kenderaan dikira hanya jika polis sendiri nampak.
+- HUD: bintang di bawah wang, dengan status "POLIS NAMPAK ANDA" atau "Polis mencari… %". Bintang berkelip semasa polis mencari.
+- Lepas diri: jika polis tidak nampak anda selama 15–35 saat (ikut tahap), tahap hilang. Bangunan menghalang pandangan polis.
+
+**Polis** (`src/crime/police.ts`)
+- Peronda biasa: 2–4 kereta polis memandu dalam trafik.
+
+| Tahap | Tindak balas |
+|---|---|
+| 1★ | 2 kereta |
+| 2★ | 3 kereta |
+| 3★ | 4 kereta + sekatan jalan di hadapan kereta pemain |
+| 4★ | 5 kereta + van Unit Khas (rekaan) |
+| 5★ | 6 kereta + helikopter dengan lampu suluh |
+
+- Jumlah kereta polis dihadkan ikut preset grafik (4 hingga 8).
+- Kereta polis:
+  - Mengejar ikut jalan, dan terus ke arah anda bila dekat dan nampak. Boleh merempuh.
+  - Unit baharu muncul di luar pandangan kamera.
+  - Bila anda berjalan kaki atau berhenti, anggota turun dan berlari ke arah anda.
+- Ditahan:
+  - Bar "DITAHAN POLIS" penuh jika anda perlahan dekat anggota, dan anda DITANGKAP. Lari laju untuk melepaskan diri.
+  - Jika melawan, anggota memukul dengan belantan (gaya kartun, tiada darah).
+- Helikopter:
+  - Lampu suluh mengekori dengan lambat. Berlindung di bawah bumbung atau kaki lima supaya tidak dikesan.
+  - Ada bunyi kipas dan lampu navigasi berkelip.
+- Siren polis terdekat berbunyi dari kiri atau kanan, ikut arah kereta.
+
+**Ditangkap & klinik**
+- Ditangkap: skrin DITANGKAP, kemudian anda dilepaskan di Balai Polis Seri Bayu (Jalan Bendahara).
+  - Denda 10% wang (min RM 50).
+  - Menyerah: separuh denda.
+- Nyawa 0: skrin PENGSAN, kemudian anda dirawat di Klinik Sejahtera (bayaran RM 150).
+- Punca cedera: pukulan belantan, dan pelanggaran kuat semasa memandu.
+- Nyawa pulih perlahan bila tidak dikehendaki.
+
+**Rompak bank** (`src/crime/heist.ts`), di Bank Seri Bayu, Persiaran Pantai
+- Tekan E di pintu bank untuk mula.
+- Kekal dekat pintu 12 saat sehingga beg penuh (RM 3,000–6,000).
+- Penggera berbunyi dan orang ramai lari. Polis dimaklumkan selepas 6 saat (3 bintang).
+- Lari awal: beg separa. Lari terlalu awal: beg kosong.
+- Wang hanya jadi milik anda selepas polis berhenti mencari. Ditangkap atau pengsan: beg dirampas.
+- Bank ditutup 6 minit selepas setiap rompakan.
+
+**Alat (kekunci 1–4) & menyamar**
+- 1 Tumbuk:
+  - Orang dewasa jatuh sebentar (kartun).
+  - Anggota polis juga boleh jatuh, tetapi itu jenayah serang polis.
+  - **Kanak-kanak tidak boleh jadi sasaran:** tumbukan tidak kena, mereka hanya lari.
+- 2 Bom asap:
+  - 3 biji; satu lagi setiap 75 saat.
+  - Awan 7 m menghalang pandangan polis selama 14 saat.
+- 3 Topeng: saksi lambat melapor. Buang topeng tanpa dilihat: -1 bintang.
+- 4 Menyerah: ditangkap dengan separuh denda.
+- Tukar baju di Butik Gaya (E, RM 40). Jika polis tidak nampak: -2 bintang.
+- Tukar kenderaan tanpa dilihat: polis hilang jejak lebih cepat.
+- Peta besar (M):
+  - Menunjukkan Bank, Balai Polis, Klinik dan Butik.
+  - Polis berkelip merah/biru, sekatan jalan oren, helikopter putih.
+
+### Ujian FASA 5
+- Semakan:
+  - `npx tsc --noEmit` bersih.
+  - `npm test`: **71/71 lulus** (11 baharu dalam tests/fasa5.test.ts).
+  - `npm run build` berjaya.
+- Ujian dalam game (simulasi serentak `__dunia.simulate`):
+  - Polis tiba ~12 s, anggota turun dan menggari. DITANGKAP, kemudian dibawa ke balai dengan denda RM 50.
+  - Sekatan jalan dipasang ~70 m di hadapan kereta pemain.
+  - Helikopter mengikut pemain, dan lampu suluh mengesan pemain.
+  - Rompak bank: beg penuh RM 5,150 tepat ketika anggota tiba. Bila bebas, wang masuk.
+  - Tumbuk: orang dewasa jatuh dan jenayah direkod; kanak-kanak lari, tidak jatuh.
+  - Bom asap menghalang pandangan polis.
+  - Buang topeng tanpa dilihat: -1★. Tukar baju di butik: -2★.
+- **Ujian 10 minit:**
+  - 23 kejaran dan 10 kali terlepas.
+  - Tiada ralat.
+  - Kenderaan tetap 39 dan unit polis tetap.
+  - Memori JS 75–124 MB, naik turun tanpa bocor.
+
+### Prestasi FASA 5 (diukur benar, Laptop L **guna bateri**, GPU AMD terbina, panel sempit)
+| Preset | Resolusi | Kejaran 5★ + helikopter | Tenang |
+|---|---|---|---|
+| Rendah | 603×720 | 9.1 ms (~110 FPS) | 9.8 ms (~102) |
+| Sederhana | 754×900 | 15.6 ms (~64 FPS) | 15.5 ms (~65) |
+| Tinggi | 905×1080 | 22.6 ms (~44 FPS) | 22.3 ms (~45) |
+| Ultra | 1142×1362 | 34.4 ms (~29 FPS) | 34.2 ms (~29) |
+
+- Angka lebih rendah daripada FASA 4.1 sebab laptop guna bateri. FASA 4.1 diukur dengan pengecas.
+- Kejaran polis tidak menambah kos lukisan yang boleh diukur.
+- **Laptop D belum diuji.**
+
+### Had FASA 5 (jujur)
+- Polis tidak menembak (aksi arked tanpa senjata api). Polis hanya mengejar, merempuh, memukul dengan belantan dan menggari.
+- Kereta polis kadang-kadang tersangkut di kaki lima. Ia akan berundur, atau muncul semula di luar pandangan.
+- Bank tiada bahagian dalam: rompakan berlaku di pintu depan (kaki lima).
+- Sekatan jalan menutup bahagian tengah jalan sahaja; kereta boleh mencelah di tepi.
+- Simpan permainan (wang dan lain-lain) belum ada. Ia dirancang untuk FASA 9.
+
 
 ### FASA 4.1 — Gaya watak blok & dialog orang ramai (permintaan Abang Mie) ✅
 - **Gaya blok**:
@@ -364,7 +473,7 @@ Setiap frame ~47 draw call. Segi tiga: ~134 ribu (Rendah) hingga ~240 ribu (Ting
 
 ## Seterusnya
 1. Abang Mie cuba PILIH WATAK di Laptop L (dengan pengecas, Chrome, GPU NVIDIA) dan Laptop D, kemudian laporkan FPS (F3).
-2. FASA 5: jenayah. Tahap dikehendaki, polis mengejar, sekatan jalan, penjara/hospital, alat (kekunci 1–4).
+2. FASA 6: suara (dialog bersuara, radio).
 
 ## Cara jalankan
 ```

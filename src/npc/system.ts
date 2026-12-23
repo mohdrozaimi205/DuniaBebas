@@ -599,6 +599,40 @@ export class NpcSystem {
     return n;
   }
 
+  /**
+   * Tumbukan pemain (FASA 5): orang DEWASA terdekat di hadapan jatuh sebentar (kartun, tanpa darah).
+   * Kanak-kanak tidak pernah jadi sasaran - tumbukan tidak kena, mereka hanya lari.
+   * Pulangkan 'dewasa' jika kena, 'budak' jika hanya kanak-kanak di hadapan, atau null.
+   */
+  punch(x: number, z: number, facing: number, reach = 1.7): 'dewasa' | 'budak' | null {
+    const fx = Math.sin(facing), fz = Math.cos(facing);
+    let best: Npc | null = null, bd = reach;
+    let child: Npc | null = null;
+    for (const a of this.npcs) {
+      if (!a.active || a.state === 'down' || a.state === 'getup') continue;
+      const dx = a.x - x, dz = a.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d > reach || (dx * fx + dz * fz) / Math.max(0.01, d) < 0.45) continue;
+      if (a.look.child) { child = a; continue; }
+      if (d < bd) { bd = d; best = a; }
+    }
+    if (!best) {
+      if (child) this.startFlee(child, x, z, this.rng.range(6, 9));
+      return child ? 'budak' : null;
+    }
+    const a = best;
+    if (a.seat >= 0) { this.seatTaken[a.seat] = -1; a.seat = -1; }
+    a.state = 'down';
+    a.vx = fx * 2.5; a.vz = fz * 2.5; a.vy = 2.2;
+    a.tilt = 0; a.tiltV = 4.5;
+    a.timer = 2.8 + Math.random() * 1.5;
+    a.heading = Math.atan2(-fx, -fz);
+    a.sit = 0;
+    this.shout(a, 'hit');
+    this.panic(x, z, 14);
+    return 'dewasa';
+  }
+
   /** Perisai/larian: orang dalam radius melangkah ke tepi (tidak jatuh). */
   shove(x: number, z: number, r: number): void {
     for (const a of this.npcs) {

@@ -29,6 +29,7 @@ function liveryColor(livery: string | undefined, y: number): THREE.Color {
     case 'ambulans': return y > 0.55 && y < 0.72 ? new THREE.Color('#d32f2f') : PAINT;
     case 'bomba': return y > 0.52 && y < 0.62 ? WHITE : PAINT;
     case 'kastam': return y > 0.48 && y < 0.6 ? WHITE : PAINT;
+    case 'khas': return y > 0.5 && y < 0.58 ? new THREE.Color('#f2c230') : PAINT;
     default: return PAINT;
   }
 }
@@ -186,7 +187,7 @@ function buildCar(s: VehicleSpec): VehicleGeo {
   const beacons: Beacon[] = [];
   const roofMid = (c1[0] + c2[0]) / 2;
   const bar = (x: number, len: number) => parts.push(at(colorize(new THREE.BoxGeometry(0.28, 0.08, len), TRIM), x, p.roofY + 0.09, 0));
-  if (s.livery === 'polis') {
+  if (s.livery === 'polis' || s.livery === 'khas') {
     bar(roofMid, W * 0.7);
     beacons.push({ p: new THREE.Vector3(roofMid, p.roofY + 0.17, -W * 0.2), c: 0 }, { p: new THREE.Vector3(roofMid, p.roofY + 0.17, W * 0.2), c: 1 });
   } else if (s.livery === 'kastam') {

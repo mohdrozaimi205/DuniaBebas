@@ -15,6 +15,8 @@
       <div id="hud-clock">18:40</div>
       <div id="hud-weather">Cerah</div>
       <div id="hud-money">RM 250</div>
+      <div id="wanted" class="w0"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div>
+      <div id="wanted-note"></div>
     </div>
     <div id="minimap-wrap"><canvas id="minimap" width="240" height="160"></canvas></div>
     <div id="hud-location"><span id="loc-name">Persiaran Pantai</span><small>Seri Bayu, Malaysia</small></div>
@@ -43,17 +45,34 @@
       <div id="veh-name">Sedan</div>
       <div class="bar veh"><i id="bar-veh"></i></div>
     </div>
+    <div id="tools-hud">
+      <span><b>1</b>Tumbuk</span>
+      <span><b>2</b>Bom asap <em id="tool-smoke">3</em></span>
+      <span id="tool-mask"><b>3</b>Topeng</span>
+      <span id="tool-surrender"><b>4</b>Menyerah</span>
+    </div>
+    <div id="arrest-wrap" class="hidden">
+      <div class="arrest-title">DITAHAN POLIS</div>
+      <div class="bar arrest"><i id="bar-arrest"></i></div>
+      <small>Lari laju (Shift) untuk melepaskan diri</small>
+    </div>
+    <div id="heist-hud" class="hidden">
+      <div id="heist-title">ROMPAK BANK</div>
+      <div id="heist-text"></div>
+      <div class="bar heist" id="heist-prog-wrap"><i id="heist-prog"></i></div>
+    </div>
     <div id="prompt" class="hidden"></div>
     <div id="subtitle" class="hidden"></div>
   </div>
 
+  <div id="crime-screen" class="hidden"><h2></h2><p></p></div>
   <div id="fps" class="hidden"></div>
 
   <!-- Skrin mula / jeda -->
   <div id="overlay">
     <div class="panel">
       <h1>DUNIA <span>BEBAS</span></h1>
-      <p class="tag">Seri Bayu, Malaysia · FASA 4.1</p>
+      <p class="tag">Seri Bayu, Malaysia · FASA 5</p>
       <div id="loading">Memuatkan bandar…</div>
       <div id="menu" class="hidden">
         <button id="btn-play" class="primary">MAIN</button>

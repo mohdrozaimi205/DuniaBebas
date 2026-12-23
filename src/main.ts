@@ -27,6 +27,7 @@ import { MissionRunner } from './missions/runner';
 import { CharSelect } from './ui/charselect';
 import { Speech } from './npc/speech';
 import { setCharStyle, type CharStyle } from './characters/humanoid';
+import { CrimeDirector } from './crime/director';
 
 // ---------- Tetapan tersimpan ----------
 interface Settings { preset?: PresetId; cap: number; dynres: boolean; showFps: boolean; sens: number; time: TimeMode; weather: WeatherKind | 'auto'; character?: CharacterChoice; style?: CharStyle }
@@ -94,6 +95,7 @@ async function boot(): Promise<void> {
   const powers = new PowerSystem(scene, physics, player, vehicles, npcs, sfx, sky, camera);
   const missions = new MissionRunner(scene, player, vehicles, powers, sfx, events);
   const charsel = new CharSelect();
+  const crime = new CrimeDirector(physics, scene, player, vehicles, npcs, sfx, events, camera, city.landmarks, preset.id);
   const speech = new Speech(npcs);
   {
     const prevUse = powers.onUse;
@@ -105,6 +107,7 @@ async function boot(): Promise<void> {
     choice = c;
     const role = ROLE_BY_ID[c.role];
     player.setLook(lookFor(c));
+    crime.lookReset();
     powers.setPower(role.power ?? null);
     missions.setMission(role.mission);
     if (role.vehicle && vehicles.state === 'foot') vehicles.spawnOwned(role.vehicle);
@@ -281,12 +284,20 @@ async function boot(): Promise<void> {
     subTimer = (e.seconds ?? 3) * 1000;
   });
   const clockEl = $('hud-clock'), weatherEl = $('hud-weather');
+  const wantedEl = $('wanted'), wantedNote = $('wanted-note'), arrestWrap = $('arrest-wrap'), arrestBar = $('bar-arrest');
+  const heistHud = $('heist-hud'), heistText = $('heist-text'), heistProgWrap = $('heist-prog-wrap'), heistProg = $('heist-prog');
+  const toolSmoke = $('tool-smoke'), toolMask = $('tool-mask'), toolSurrender = $('tool-surrender');
   let ambTimer = 0, mapTimer = 0, blipTimer = 0;
   let blips: Blip[] = [];
   const focus = new THREE.Vector3();
 
+  let simulating = false;
   const frame = (now: number) => {
     requestAnimationFrame(frame);
+    if (simulating) return;
+    tick(now);
+  };
+  const tick = (now: number) => {
     if (rafSamples.length < 150) {
       rafSamples.push(now - lastRaf);
       if (rafSamples.length === 150) refreshHz = estimateRefreshRate(rafSamples.slice(30));
@@ -318,14 +329,15 @@ async function boot(): Promise<void> {
     if (playing) {
       const { steps, alpha } = loop.advance(dt);
       for (let i = 0; i < steps; i++) {
-        if (vehicles.state === 'foot') player.fixedUpdate(loop.step, input, cam.yaw);
+        const ctl = crime.frozen ? null : input;
+        if (vehicles.state === 'foot') player.fixedUpdate(loop.step, ctl, cam.yaw);
         powers.fixedUpdate(loop.step);
-        vehicles.fixedUpdate(loop.step, input);
+        vehicles.fixedUpdate(loop.step, ctl);
         physics.step();
         if (vehicles.state === 'foot') player.postPhysics();
         vehicles.postPhysics();
       }
-      vehicles.update(dt, input, true);
+      vehicles.update(dt, input, !crime.frozen);
       vehicles.render(alpha, dt);
       if (vehicles.state === 'foot') player.render(alpha, dt);
     } else {
@@ -343,8 +355,9 @@ async function boot(): Promise<void> {
     // ---- kuasa & tugas (sebelum input.endFrame supaya tekanan kekunci dibaca) ----
     powers.update(dt, playing ? input : null, vehicles.state === 'foot');
     missions.update(dt, playing ? input : null, playing, camera.position);
+    const crimePrompt = crime.update(dt, playing ? input : null, playing, sky.night);
     chatPrompt = speech.update(dt, camera, player.renderPos, { hour: clock.hour, weather: weather.kind, role: ROLE_BY_ID[choice.role] },
-      playing ? input : null, playing && vehicles.state === 'foot' && !missions.wantsE(player.renderPos));
+      playing ? input : null, playing && vehicles.state === 'foot' && !missions.wantsE(player.renderPos) && !crime.wantsE() && !crime.frozen);
     if (playing && input.wasPressed('KeyK')) {
       const role = ROLE_BY_ID[choice.role];
       if (!role.vehicle) events.emit('subtitle', { text: 'Watak ini tiada kenderaan sendiri.', seconds: 2 });
@@ -397,7 +410,7 @@ async function boot(): Promise<void> {
     mapTimer += dtMs;
     blipTimer -= dtMs;
     if (blipTimer <= 0) {
-      blipTimer = 500;
+      blipTimer = 250;
       blips = [];
       for (const v of vehicles.vehicles) {
         if (v === cur) continue;
@@ -406,6 +419,7 @@ async function boot(): Promise<void> {
         else if (role === 'parked' && v.currPos.distanceTo(focus) < 120) blips.push({ x: v.currPos.x, z: v.currPos.z, color: '#ffd166', size: 2.6 });
         else if (role === 'owned') blips.push({ x: v.currPos.x, z: v.currPos.z, color: '#7dff9b', size: 4 });
       }
+      blips.push(...crime.blips(time));
       const mb = missions.blip();
       if (mb) blips.push({ x: mb.x, z: mb.z, color: '#ff4fd8', size: 6 });
     }
@@ -446,7 +460,7 @@ async function boot(): Promise<void> {
         vehName.textContent = vh.name + (vh.lights ? ' · lampu' : '');
         vehBar.style.width = `${vh.health}%`;
       }
-      const pr = vh.prompt || chatPrompt;
+      const pr = crime.frozen ? '' : vh.prompt || crimePrompt || chatPrompt;
       promptEl.classList.toggle('hidden', !pr);
       promptEl.textContent = pr;
       healthBar.style.width = `${player.health}%`;
@@ -463,6 +477,23 @@ async function boot(): Promise<void> {
         $('bar-cool').style.width = `${(1 - ph.cooldown) * 100}%`;
         $('power-hint').textContent = ph.hint;
       }
+      const ch = crime.hud();
+      wantedEl.className = 'w' + ch.level + (ch.searching && ch.level > 0 ? ' cari' : '');
+      wantedNote.textContent = ch.level === 0 ? '' : ch.seen ? 'POLIS NAMPAK ANDA' : `Polis mencari... ${Math.round(ch.searchProgress * 100)}%`;
+      wantedNote.classList.toggle('nampak', ch.seen);
+      arrestWrap.classList.toggle('hidden', ch.arrest <= 0.02);
+      arrestBar.style.width = `${Math.min(100, ch.arrest * 100)}%`;
+      const hs = ch.heist;
+      const showHeist = hs.state === 'rompak' || hs.state === 'lari';
+      heistHud.classList.toggle('hidden', !showHeist);
+      if (showHeist) {
+        heistText.textContent = hs.state === 'rompak' ? `Mengisi beg... ${Math.round(hs.progress * 100)}% (jangan jauh dari pintu)` : `Beg wang RM ${hs.bag.toLocaleString('ms-MY')} — hilangkan diri daripada polis`;
+        heistProgWrap.classList.toggle('hidden', hs.state !== 'rompak');
+        heistProg.style.width = `${hs.progress * 100}%`;
+      }
+      toolSmoke.textContent = String(ch.smoke);
+      toolMask.classList.toggle('on', ch.masked);
+      toolSurrender.classList.toggle('off', ch.level === 0);
       const pw = powers.power;
       crosshair.classList.toggle('hidden', !(vehicles.state === 'foot' && (pw === 'petir' || pw === 'telekinesis')));
       const mh = missions.hud(focus);
@@ -486,6 +517,7 @@ async function boot(): Promise<void> {
           `Draw call ${info.render.calls} · Segi tiga ${(info.render.triangles / 1000).toFixed(0)}k\n` +
           `NPC ${npcs.stats.active} aktif · ${npcs.stats.near}+${npcs.stats.far} dilukis · Lampu ${lampLights.count}\n` +
           `Jam ${clock.label} · ${weather.label} · basah ${Math.round(weather.wetness * 100)}%\n` +
+          `Polis ${crime.police.activeCount} kereta · ${crime.police.officersOut} anggota · tahap ${crime.wanted.level}\n` +
           `Watak ${ROLE_BY_ID[choice.role].name}${powers.power ? ` · tenaga ${Math.round(powers.meter.energy)}` : ''}\n` +
           `GPU ${gr.gpuName.slice(0, 60)}`;
       }
@@ -527,9 +559,23 @@ async function boot(): Promise<void> {
     powers,
     speech,
     missions,
+    crime,
     charsel,
     applyCharacter: (c: CharacterChoice) => applyCharacter(sanitizeChoice(c), true),
     get choice() { return choice; },
+    /** Ujian: jalankan permainan secara serentak selama `seconds` (langkah tetap), tanpa menunggu paparan. */
+    simulate(seconds: number, stepMs = 1000 / 60, each?: (t: number) => boolean | void) {
+      simulating = true;
+      let t = performance.now();
+      last = t;
+      for (let e = 0; e < seconds * 1000; e += stepMs) {
+        t += stepMs;
+        if (each?.(e / 1000) === true) break;
+        tick(t);
+      }
+      simulating = false;
+      last = performance.now();
+    },
   };
 }
 

@@ -179,12 +179,21 @@ export class Minimap {
       c.beginPath();
       c.arc(x, y, (b.size ?? 3.5) * 1.2, 0, Math.PI * 2);
       c.fill();
+      if (b.label) {
+        c.font = 'bold 12px Segoe UI, sans-serif';
+        c.textAlign = 'center';
+        const w = c.measureText(b.label).width + 10;
+        c.fillStyle = 'rgba(0,0,0,0.7)';
+        c.fillRect(x - w / 2, y - 26, w, 17);
+        c.fillStyle = b.color;
+        c.fillText(b.label, x, y - 17);
+      }
     }
     const [x, y] = P(px, pz);
     this.arrow(c, x, y, Math.atan2(Math.cos(facing), Math.sin(facing)) + Math.PI / 2, 11);
     c.fillStyle = 'rgba(255,255,255,0.85)';
     c.font = '13px Segoe UI, sans-serif';
     c.textAlign = 'left';
-    c.fillText('Utara ↑   ·   M tutup peta   ·   ● kuning: kenderaan diletak   ● biru: bot', 16, H - 16);
+    c.fillText('Utara ↑   ·   M tutup peta   ·   ● kuning: kenderaan diletak   ● biru: bot   ● merah/biru berkelip: polis', 16, H - 16);
   }
 }

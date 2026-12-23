@@ -96,3 +96,20 @@ export function zoneName(x: number, z: number): string {
   }
   return 'Seri Bayu';
 }
+
+/** Tempat khas di bandar (FASA 5). Kedudukan diisi oleh city.ts semasa membina rumah kedai. */
+export type LandmarkId = 'bank' | 'balai' | 'klinik' | 'butik';
+export interface Landmark {
+  id: LandmarkId;
+  /** depan pintu (di bawah kaki lima) */
+  x: number; z: number;
+  /** tepi jalan di hadapan kedai (tempat dilepaskan/keluar) */
+  fx: number; fz: number;
+  yaw: number;
+}
+export const LANDMARK_NAMES: Record<LandmarkId, string> = {
+  bank: 'Bank Seri Bayu',
+  balai: 'Balai Polis Seri Bayu',
+  klinik: 'Klinik Sejahtera',
+  butik: 'Butik Gaya',
+};

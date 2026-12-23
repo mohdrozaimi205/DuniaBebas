@@ -428,4 +428,89 @@ export class Sfx {
   setSpray(on: boolean): void {
     this.setLoop('angin', on ? 0.8 : 0, 1.4);
   }
+
+  // ---------------- FASA 5: polis ----------------
+  private policeSiren: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode; pan: StereoPannerNode } | null = null;
+  private rotor: { src: AudioBufferSourceNode; lfo: OscillatorNode; gain: GainNode } | null = null;
+
+  /** Siren kereta polis terdekat (bukan kenderaan pemain). distance null = tiada. pan -1..1 kiri/kanan. */
+  setPoliceSiren(distance: number | null, pan = 0): void {
+    const c = this.ctx;
+    if (!c) return;
+    if (distance !== null && distance < 160) {
+      if (!this.policeSiren) {
+        const osc = c.createOscillator(); osc.type = 'sawtooth';
+        const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 1.45;
+        const lg = c.createGain(); lg.gain.value = 210;
+        osc.frequency.value = 760;
+        lfo.connect(lg).connect(osc.frequency);
+        const filt = c.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = 1150; filt.Q.value = 0.8;
+        const gain = c.createGain(); gain.gain.value = 0;
+        const p = c.createStereoPanner();
+        osc.connect(filt).connect(gain).connect(p).connect(this.master);
+        osc.start(); lfo.start();
+        this.policeSiren = { osc, lfo, gain, pan: p };
+      }
+      const k = 1 - distance / 160;
+      this.policeSiren.gain.gain.setTargetAtTime(0.075 * k * k, c.currentTime, 0.08);
+      this.policeSiren.pan.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, pan)), c.currentTime, 0.1);
+    } else if (this.policeSiren) {
+      const s = this.policeSiren;
+      this.policeSiren = null;
+      s.gain.gain.setTargetAtTime(0, c.currentTime, 0.1);
+      setTimeout(() => { s.osc.stop(); s.lfo.stop(); s.gain.disconnect(); }, 500);
+    }
+  }
+
+  /** Bunyi kipas helikopter (thup-thup). distance null = tiada. */
+  setRotor(distance: number | null): void {
+    const c = this.ctx;
+    if (!c || !this.noiseBuf) return;
+    if (distance !== null && distance < 220) {
+      if (!this.rotor) {
+        const src = this.noiseSrc(c);
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220;
+        const am = c.createGain(); am.gain.value = 0.5;
+        const lfo = c.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 11;
+        const lg = c.createGain(); lg.gain.value = 0.5;
+        lfo.connect(lg).connect(am.gain);
+        const gain = c.createGain(); gain.gain.value = 0;
+        src.connect(f).connect(am).connect(gain).connect(this.master);
+        src.start(); lfo.start();
+        this.rotor = { src, lfo, gain };
+      }
+      const k = 1 - distance / 220;
+      this.rotor.gain.gain.setTargetAtTime(0.55 * k, c.currentTime, 0.1);
+    } else if (this.rotor) {
+      const r = this.rotor;
+      this.rotor = null;
+      r.gain.gain.setTargetAtTime(0, c.currentTime, 0.1);
+      setTimeout(() => { r.src.stop(); r.lfo.stop(); r.gain.disconnect(); }, 500);
+    }
+  }
+
+  /** Tumbukan / pukulan (gaya kartun) */
+  punch(): void {
+    this.noise(0.12, 'lowpass', 900, 0.55);
+  }
+
+  /** Gari dikunci */
+  cuffs(): void {
+    const c = this.ctx;
+    if (!c) return;
+    for (const dt of [0, 0.09]) {
+      const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 2400;
+      const g = c.createGain();
+      const t = c.currentTime + dt;
+      g.gain.setValueAtTime(0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      o.connect(g).connect(this.master);
+      o.start(t); o.stop(t + 0.08);
+    }
+  }
+
+  /** Bom asap dilepaskan */
+  hiss(): void {
+    this.noise(1.6, 'highpass', 1800, 0.35);
+  }
 }

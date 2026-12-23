@@ -1,6 +1,8 @@
-/** Saluran peristiwa permainan. FASA 5 (polis & tahap dikehendaki) akan mendengar 'jenayah'. */
+import type { CrimeKind } from '../crime/wanted';
+
+/** Saluran peristiwa permainan. Polis (src/crime/police.ts) mendengar 'jenayah'. */
 export interface CrimeEvent {
-  type: 'curi_kenderaan' | 'rampas_kenderaan' | 'langgar_kenderaan' | 'langgar_pejalan' | 'serangan_kuasa';
+  type: CrimeKind;
   x: number;
   z: number;
   time: number;

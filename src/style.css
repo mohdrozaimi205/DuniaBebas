@@ -112,3 +112,33 @@ select, input[type=range] { width: 100%; padding: 8px; border-radius: 8px; backg
 .bubble b { display: block; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #c2611a; margin-bottom: 1px; }
 .bubble.shout { background: #ffe2dc; color: #8a1c0c; font-size: 16px; }
 .bubble.shout::after { border-top-color: #ffe2dc; }
+
+/* ---------- FASA 5: jenayah & polis ---------- */
+#wanted { margin-top: 2px; font-size: 22px; letter-spacing: 2px; line-height: 1; }
+#wanted i { font-style: normal; color: rgba(255,255,255,.16); text-shadow: none; transition: color .2s; }
+#wanted.w1 i:nth-child(-n+1), #wanted.w2 i:nth-child(-n+2), #wanted.w3 i:nth-child(-n+3),
+#wanted.w4 i:nth-child(-n+4), #wanted.w5 i:nth-child(-n+5) { color: #ffd23f; text-shadow: 0 0 8px rgba(255,190,40,.8), 0 2px 4px #000; }
+#wanted.cari i { animation: bintangKelip .9s steps(2) infinite; }
+@keyframes bintangKelip { 50% { opacity: .35; } }
+#wanted-note { font-size: 12px; font-weight: 700; letter-spacing: 1px; min-height: 15px; color: #ffb35c; }
+#wanted-note.nampak { color: #ff5a5a; }
+#tools-hud { position: absolute; right: 28px; top: 162px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; font-size: 12px; opacity: .85; text-shadow: 0 1px 4px #000; }
+#tools-hud span { display: flex; align-items: center; gap: 5px; flex-direction: row-reverse; }
+#tools-hud b { display: inline-block; min-width: 18px; padding: 1px 4px; text-align: center; border-radius: 4px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); font-size: 11px; }
+#tools-hud em { font-style: normal; color: #ffd23f; font-weight: 800; }
+#tools-hud .on { color: #ffd23f; }
+#tools-hud .off { opacity: .4; }
+#arrest-wrap { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 6px #000; }
+.arrest-title { font-size: 22px; font-weight: 900; letter-spacing: 3px; color: #ff6b6b; }
+#arrest-wrap small { font-size: 12px; opacity: .85; }
+.bar.arrest { width: 240px; margin: 6px auto; }
+.bar.arrest i { background: linear-gradient(90deg, #ff3b3b, #ff9f43); }
+#heist-hud { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); min-width: 280px; padding: 10px 16px; text-align: center; background: rgba(10,30,22,.78); border: 1px solid rgba(53,208,127,.55); border-radius: 10px; }
+#heist-title { font-size: 13px; font-weight: 900; letter-spacing: 3px; color: #35d07f; }
+#heist-text { font-size: 15px; font-weight: 700; margin: 4px 0; }
+.bar.heist i { background: linear-gradient(90deg, #35d07f, #f2d16b); }
+#crime-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; background: rgba(0,0,0,.82); }
+#crime-screen h2 { font-size: 64px; font-weight: 900; letter-spacing: 8px; }
+#crime-screen.tangkap h2 { color: #ff5a5a; }
+#crime-screen.klinik h2 { color: #7dd3ff; }
+#crime-screen p { margin-top: 12px; font-size: 18px; color: #fff7d6; max-width: 80vw; text-align: center; }

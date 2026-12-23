@@ -4,7 +4,8 @@ import type { Physics } from '../core/physics';
 import type { Preset } from '../core/quality';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildingBox, painted, GeoBatch, placeMatrix, roundedPrism } from './geom';
-import { makeFacade, makeSignAtlas, makeGroundTex, type FacadeStyle, type FacadeTex } from './textures';
+import { makeFacade, makeSignAtlas, makeGroundTex, SIGN_ROWS, SIGN_ID, type FacadeStyle, type FacadeTex } from './textures';
+import type { Landmark, LandmarkId } from './layout';
 import {
   getBlocks, ROADS_X, ROADS_Z, ROAD_W, COAST_ROAD_Z, COAST_ROAD_W, PROMENADE, BEACH, BOUNDS, CURB_H, SEABED, SEA_BOUND, JETTY, type Block,
 } from './layout';
@@ -29,6 +30,7 @@ export interface City {
   seats: Seat[];
   props: Prop[];
   lamps: StreetLamp[];
+  landmarks: Landmark[];
 }
 
 /** Bina bandar Seri Bayu. Semua geometri digabung ikut bahan supaya draw call sedikit. */
@@ -348,19 +350,20 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
   const palms: { x: number; z: number; s: number }[] = [];
   const pastel = ['#f2c6a0', '#bfe3d0', '#f6e3a1', '#c9d8f0', '#f3b7b7', '#e7d1f0', '#fff4e0', '#cde7b0', '#f7d7b5', '#b9dcd9'];
   let signIndex = 1;
+  const landmarks: Landmark[] = [];
 
   function addSign(m: THREE.Matrix4, idx: number): void {
     const g = new THREE.PlaneGeometry(4.4, 1.0);
     const uv = g.getAttribute('uv') as THREE.BufferAttribute;
     const u0 = (idx % 2) * 0.5;
     const row = Math.floor(idx / 2);
-    const v0 = 1 - (row + 1) / 8;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) * 0.125);
+    const v0 = 1 - (row + 1) / SIGN_ROWS;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) / SIGN_ROWS);
     signBatch.add(g, m);
   }
 
   /** Satu deretan rumah kedai. Asal tempatan: hujung kiri hadapan, jalan di +z tempatan. */
-  function shopRow(ox: number, oz: number, rot: number, units: number, mamakAt = -1): void {
+  function shopRow(ox: number, oz: number, rot: number, units: number, mamakAt = -1, special: Record<number, LandmarkId> = {}): void {
     const M = placeMatrix(ox, CURB_H, oz, rot);
     const floors = rng.int(1, 2);
     const upperH = floors * 3.6;
@@ -415,8 +418,15 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
       physics.addBox(cp.x, CURB_H + 1.8, cp.z, 0.23, 1.8, 0.23, rot);
       // papan tanda
       const isMamak = i === mamakAt;
-      if (isMamak || rng.chance(0.75)) {
-        const idx = isMamak ? 0 : signIndex++ % 15 + 1;
+      const sp = special[i];
+      if (sp) {
+        addSign(M.clone().multiply(placeMatrix(ux, 4.15, 0.06)), SIGN_ID[sp]);
+        const door = local(ux, 0, -1.4);
+        const front = local(ux, 0, 2.2);
+        landmarks.push({ id: sp, x: door.x, z: door.z, fx: front.x, fz: front.z, yaw: rot });
+      } else if (isMamak || rng.chance(0.75)) {
+        let idx = isMamak ? 0 : signIndex++ % 15 + 1;
+        if (!isMamak && (idx === SIGN_ID.klinik)) idx = signIndex++ % 15 + 1; // klinik sebenar hanya satu
         const sm = M.clone().multiply(placeMatrix(ux, 4.15, 0.06));
         addSign(sm, idx);
       }
@@ -456,7 +466,7 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
     const units = Math.floor((w - 2 * inset) / 5);
     const startX = b.x0 + (w - units * 5) / 2;
     // selatan (jalan di +z)
-    shopRow(startX, b.z1 - inset, 0, units, mamak ? 3 : -1);
+    shopRow(startX, b.z1 - inset, 0, units, mamak ? 3 : -1, mamak ? { 2: 'butik', 7: 'bank', 12: 'klinik' } : { 6: 'balai' });
     // utara (jalan di -z): putar 180
     shopRow(startX + units * 5, b.z0 + inset, Math.PI, units);
     // timur & barat
@@ -847,6 +857,7 @@ export function buildCity(physics: Physics, preset: Preset, seed = 20261222): Ci
     seats,
     props,
     lamps: lampList,
+    landmarks,
     update(time: number) {
       timeUniform.value = time;
     },
